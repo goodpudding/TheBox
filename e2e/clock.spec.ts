@@ -75,10 +75,14 @@ test.describe("labels that depend on the time of day", () => {
       .getByRole("button", { name: "Start 4:00 PM", exact: true })
       .click({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "How long?" })).toBeVisible();
-    // An hour to begin with; a shorter length can be chosen.
+    // An hour to begin with; any length can be typed in.
     await expect(page.getByText("Hold: 4:00 PM – 5:00 PM")).toBeVisible();
-    await page.getByRole("button", { name: "30 min", exact: true }).click();
-    await expect(page.getByText("Hold: 4:00 PM – 4:30 PM")).toBeVisible();
+    await page.getByLabel("Hours").fill("1");
+    await page.getByLabel("Minutes").fill("45");
+    await expect(page.getByText("Hold: 4:00 PM – 5:45 PM")).toBeVisible();
+    await page.getByLabel("Hours").fill("0");
+    await page.getByLabel("Minutes").fill("20");
+    await expect(page.getByText("Hold: 4:00 PM – 4:20 PM")).toBeVisible();
 
     await page.getByLabel("Date").fill("2026-09-10");
     await expect(page.getByRole("heading", { name: "How long?" })).toHaveCount(0);

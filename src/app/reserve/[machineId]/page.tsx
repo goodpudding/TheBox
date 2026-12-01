@@ -11,7 +11,13 @@ import { useData } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fitDurationSlots } from "@/lib/reservation-duration";
+import {
+  defaultDurationMinutes,
+  durationProblem,
+  formatMinutes,
+  parseDurationMinutes,
+  splitMinutes,
+} from "@/lib/reservation-duration";
 import { isHappeningNow } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
 import type {
@@ -121,7 +127,8 @@ function ReserveMachineBody() {
   const [date, setDate] = useState(laDateKey());
   const [slots, setSlots] = useState<AvailabilitySlot[] | null>(null);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
-  const [durationSlots, setDurationSlots] = useState(2);
+  const [hoursText, setHoursText] = useState("1");
+  const [minutesText, setMinutesText] = useState("0");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -220,17 +227,20 @@ function ReserveMachineBody() {
     return count;
   }, [displaySlots, selectedStart, maxDurationSlots]);
 
-  // The length has to fit the open run after the picked start.
-  const fittedDuration = fitDurationSlots(durationSlots, maxContiguous);
-  if (fittedDuration !== durationSlots) setDurationSlots(fittedDuration);
+  // The typed length has to fit the open run after the picked start, and the
+  // machine limit (the run is already capped at that).
+  const maxMinutes = Math.min(maxContiguous * slotMinutes, machineMaxHours * 60);
+  const durationMinutes = parseDurationMinutes(hoursText, minutesText);
+  const lengthProblem = selectedStart
+    ? durationProblem(durationMinutes, maxMinutes, machineMaxHours)
+    : null;
 
   const endsAt = useMemo(() => {
-    if (!displaySlots || !selectedStart || durationSlots < 1) return null;
-    const startIdx = displaySlots.findIndex((s) => s.startsAt === selectedStart);
-    if (startIdx < 0) return null;
-    const endSlot = displaySlots[startIdx + durationSlots - 1];
-    return endSlot?.endsAt ?? null;
-  }, [displaySlots, selectedStart, durationSlots]);
+    if (!selectedStart || durationMinutes == null || lengthProblem) return null;
+    return new Date(
+      new Date(selectedStart).getTime() + durationMinutes * 60_000,
+    ).toISOString();
+  }, [selectedStart, durationMinutes, lengthProblem]);
 
   const maxDate = settings
     ? addDaysToDateKey(laDateKey(), settings.reservationHorizonDays)
@@ -250,7 +260,13 @@ function ReserveMachineBody() {
       contiguous += 1;
       if (contiguous >= maxDurationSlots) break;
     }
-    setDurationSlots(Math.min(2, Math.max(1, contiguous)));
+    const start = splitMinutes(
+      defaultDurationMinutes(
+        Math.min(contiguous * slotMinutes, machineMaxHours * 60),
+      ),
+    );
+    setHoursText(start.hours);
+    setMinutesText(start.minutes);
   }
 
   async function onReserve() {
@@ -455,34 +471,46 @@ function ReserveMachineBody() {
             How long?
           </h2>
           <p className="mt-2 text-sm text-secondary">
-            Starting {formatSlotTime(selectedStart)}. Up to {machineMaxHours}{" "}
-            hours on this machine ({slotMinutes}-minute steps).
+            Starting {formatSlotTime(selectedStart)}. Type how long you need
+            it — up to {formatMinutes(maxMinutes)} is open from this start.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {Array.from({ length: maxContiguous }, (_, i) => i + 1).map((n) => {
-              const minutes = n * slotMinutes;
-              const label =
-                minutes < 60
-                  ? `${minutes} min`
-                  : minutes % 60 === 0
-                    ? `${minutes / 60} hr`
-                    : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setDurationSlots(n)}
-                  className={
-                    durationSlots === n
-                      ? "rounded-full bg-button px-4 py-2 font-display text-sm font-semibold text-white"
-                      : "rounded-full border border-border bg-surface px-4 py-2 font-display text-sm font-medium text-brown hover:border-brown/40"
-                  }
-                >
-                  {label}
-                </button>
-              );
-            })}
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <div className="w-28 space-y-2">
+              <Label htmlFor="reserve-hours">Hours</Label>
+              <Input
+                id="reserve-hours"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={hoursText}
+                onChange={(e) => {
+                  setHoursText(e.target.value);
+                  setError(null);
+                }}
+              />
+            </div>
+            <div className="w-28 space-y-2">
+              <Label htmlFor="reserve-minutes">Minutes</Label>
+              <Input
+                id="reserve-minutes"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={minutesText}
+                onChange={(e) => {
+                  setMinutesText(e.target.value);
+                  setError(null);
+                }}
+              />
+            </div>
           </div>
+          {lengthProblem ? (
+            <p className="mt-4 text-sm text-brown" role="alert">
+              {lengthProblem}
+            </p>
+          ) : null}
           {endsAt ? (
             <p className="mt-4 text-sm text-charcoal">
               Hold: {formatSlotTime(selectedStart)} – {formatSlotTime(endsAt)}
