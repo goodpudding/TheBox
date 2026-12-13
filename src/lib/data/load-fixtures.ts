@@ -30,6 +30,7 @@ import volunteerInterests from "../../../data/mock/volunteer-interests.json";
 import people from "../../../data/mock/people.json";
 import bounties from "../../../data/mock/bounties.json";
 import wishlistZones from "../../../data/mock/wishlist-zones.json";
+import { DEFAULT_WISHLIST_FUNDRAISING } from "./fundraising";
 import wishlistItems from "../../../data/mock/wishlist-items.json";
 import wishlistPurchaseReports from "../../../data/mock/wishlist-purchase-reports.json";
 import contentPages from "../../../data/mock/content-pages.json";
@@ -288,6 +289,7 @@ export function loadFixtures(): MockFixtureBundle {
     wishlistItems: wishlistItems as MockFixtureBundle["wishlistItems"],
     wishlistPurchaseReports:
       wishlistPurchaseReports as MockFixtureBundle["wishlistPurchaseReports"],
+    wishlistFundraising: { ...DEFAULT_WISHLIST_FUNDRAISING },
     contentPages: contentPages as MockFixtureBundle["contentPages"],
     waiverSignatures:
       waiverSignatures as MockFixtureBundle["waiverSignatures"],

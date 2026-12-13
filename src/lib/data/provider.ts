@@ -1,4 +1,9 @@
 import type { OpeningHours } from "@/lib/opening-hours";
+import type {
+  WishlistFundraising,
+  WishlistFundraisingInput,
+  WishlistFundraisingView,
+} from "./fundraising";
 import type { RateCard } from "@/lib/rate-card";
 import type {
   AccessLog,
@@ -673,6 +678,8 @@ export interface WishlistCatalog {
   items: WishlistItemView[];
   recentlyFunded: WishlistItemView[];
   stats: WishlistStats;
+  /** The money goal meter and the Zeffy form behind the Donate button. */
+  fundraising: WishlistFundraisingView;
 }
 
 export interface WishlistPurchaseReportInput {
@@ -1393,6 +1400,11 @@ export interface DataProvider {
 
   adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem>;
   adminDeleteWishlistItem(id: string): Promise<void>;
+  /** The wishlist money goal, as stored (staff only). */
+  adminGetWishlistFundraising(): Promise<WishlistFundraising>;
+  adminSaveWishlistFundraising(
+    input: WishlistFundraisingInput,
+  ): Promise<WishlistFundraising>;
 
   /** Shop name, address and social links shown in the footer. */
   /** Machine prices. Members see these; the kiosk and the server price jobs from them. */

@@ -1,3 +1,4 @@
+import type { WishlistFundraising } from "./fundraising";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type { RateCard } from "@/lib/rate-card";
 
@@ -159,6 +160,7 @@ export type AuditAction =
   | "wishlist_purchase_reported"
   | "wishlist_item_fulfilled"
   | "wishlist_purchase_dismissed"
+  | "wishlist_fundraising_changed"
   | "member.pin_reset"
   | "workstation.pin_failed";
 
@@ -1082,6 +1084,8 @@ export interface MockFixtureBundle {
   wishlistZones: WishlistZone[];
   wishlistItems: WishlistItem[];
   wishlistPurchaseReports: WishlistPurchaseReport[];
+  /** The wishlist money goal and its Zeffy form. See src/lib/data/fundraising.ts. */
+  wishlistFundraising: WishlistFundraising;
   contentPages: ContentPage[];
   waiverSignatures: WaiverSignature[];
   policyAcknowledgements: PolicyAcknowledgement[];
