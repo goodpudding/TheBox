@@ -12,12 +12,6 @@
     "sortOrder": 2
   },
   {
-    "id": "laser",
-    "name": "Laser",
-    "why": "Filtered extraction so the laser can run all day without smoke in the room.",
-    "sortOrder": 3
-  },
-  {
     "id": "print3d",
     "name": "3D Printing",
     "why": "Beginner-friendly Bambu printers to replace machines new members find hard to learn.",
@@ -46,5 +40,11 @@
     "name": "Textiles",
     "why": "Cutting and sewing basics for classes like aprons, stockings and bowl cozies.",
     "sortOrder": 8
+  },
+  {
+    "id": "lounge",
+    "name": "Lounge & Everyday",
+    "why": "Coffee, water, a rug and places to sit, so members and class guests want to stay a while.",
+    "sortOrder": 9
   }
 ]

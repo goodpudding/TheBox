@@ -16,11 +16,18 @@ export const WISHLIST_PRICE_BANDS = [
 
 export type WishlistPriceBandId = (typeof WISHLIST_PRICE_BANDS)[number]["id"];
 
+/** A price of 0 means "no set price": any brand or model will do (scissors, a rug). */
+export function hasWishlistPrice(item: Pick<WishlistItem, "priceCents">): boolean {
+  return item.priceCents > 0;
+}
+
 export function matchesWishlistPriceBand(
   priceCents: number,
   band: WishlistPriceBandId,
 ): boolean {
   if (band === "all") return true;
+  // No set price: only "Any price" shows it, so a couch never lands under $50.
+  if (priceCents <= 0) return false;
   if (band === "u50") return priceCents < 5_000;
   if (band === "u250") return priceCents < 25_000;
   if (band === "u1000") return priceCents < 100_000;
@@ -69,7 +76,9 @@ export function wishlistStats(items: WishlistItem[]): WishlistStats {
       .filter((i) => i.tier === "core")
       .reduce((s, i) => s + itemLineTotalCents(i), 0),
     totalCents: needed.reduce((s, i) => s + itemLineTotalCents(i), 0),
-    under100Count: needed.filter((i) => i.priceCents < 10_000).length,
+    under100Count: needed.filter(
+      (i) => hasWishlistPrice(i) && i.priceCents < 10_000,
+    ).length,
     receivedCount: items.filter((i) => i.status === "fulfilled").length,
   };
 }
