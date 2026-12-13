@@ -243,11 +243,17 @@ describe("where the money goes", () => {
   it("starts with the artist memberships and counts them in the goal", () => {
     const view = fundraisingView(DEFAULT_WISHLIST_FUNDRAISING, items);
     expect(view.uses.map((u) => [u.qty, u.totalCents])).toEqual([
-      [5, 720_000],
-      [10, 400_000],
+      [5, 360_000],
+      [10, 240_000],
     ]);
     expect(view.equipmentCents).toBe(25_000);
-    expect(view.goalCents).toBe(25_000 + 720_000 + 400_000);
+    expect(view.goalCents).toBe(25_000 + 360_000 + 240_000);
+    // Items already bought drop out of the equipment line, as on the list.
+    const bought = fundraisingView(DEFAULT_WISHLIST_FUNDRAISING, [
+      ...items,
+      { tier: "core" as const, priceCents: 9_999, qty: 1, status: "fulfilled" as const },
+    ]);
+    expect(bought.equipmentCents).toBe(25_000);
   });
 
   it("checks each line staff save and keeps the list when none is sent", () => {

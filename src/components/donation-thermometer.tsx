@@ -71,7 +71,7 @@ export function DonationThermometer({
                 <span>
                   <span className="font-medium text-brown">Equipment for the shop</span>
                   <span className="block text-secondary">
-                    The core build on the list below.
+                    Core items still needed on the list below.
                   </span>
                 </span>
                 <span className="shrink-0 font-medium text-brown">

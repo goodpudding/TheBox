@@ -25,30 +25,30 @@ export const MAX_FUND_USES = 20;
 
 /**
  * Starter sponsorships (Dec 13): 5 Unlimited and 10 Maker memberships for local
- * artists, a year each, at the /join rates that day (Unlimited $120 a month,
- * Maker $400 a year). Staff edit or remove these in Admin.
+ * artists, six months each, at the monthly /join rates that day (Unlimited $120,
+ * Maker $40). Matches the Zeffy equipment form. Staff edit or remove these in Admin.
  */
 export const DEFAULT_FUND_USES: FundUse[] = [
   {
     id: "unlimited-artists",
     title: "Unlimited memberships for local artists",
-    detail: "One year of Unlimited membership for one artist.",
+    detail: "Six months of Unlimited membership for one artist.",
     qty: 5,
-    unitCents: 120_00 * 12,
+    unitCents: 120_00 * 6,
   },
   {
     id: "maker-artists",
     title: "Maker memberships for local artists",
-    detail: "One year of Maker membership for one artist.",
+    detail: "Six months of Maker membership for one artist.",
     qty: 10,
-    unitCents: 400_00,
+    unitCents: 40_00 * 6,
   },
 ];
 
 export interface WishlistFundraising {
   /**
-   * Goal in cents. 0 means the full list: every core item, needed or received,
-   * plus everything under "where the money goes".
+   * Goal in cents. 0 means the core items still needed plus everything under
+   * "where the money goes".
    */
   goalCents: number;
   /** Cash, checks and other gifts staff add by hand, in cents. */
@@ -139,7 +139,7 @@ export interface WishlistFundraisingView {
   goalCents: number;
   /** True when staff set the goal; false when it is the full list's total. */
   goalIsCustom: boolean;
-  /** The core build: every core item on the equipment list. */
+  /** The core build: the core items still needed. */
   equipmentCents: number;
   /** What the money pays for besides equipment, with each line's total. */
   uses: FundUseView[];
@@ -154,16 +154,21 @@ export interface WishlistFundraisingView {
   zeffyCheckedAt: string | null;
 }
 
-/** Every core item at full price, needed or received: the whole core build. */
-export function coreBuildCents(items: Pick<WishlistItem, "tier" | "priceCents" | "qty">[]): number {
+/**
+ * The core items still needed, at full price: the same "core build" figure the
+ * wish list shows at the top. An item without a status counts as needed.
+ */
+export function coreBuildCents(
+  items: Array<Pick<WishlistItem, "tier" | "priceCents" | "qty"> & { status?: WishlistItem["status"] }>,
+): number {
   return items
-    .filter((i) => i.tier === "core")
+    .filter((i) => i.tier === "core" && (i.status ?? "needed") === "needed")
     .reduce((sum, i) => sum + i.priceCents * i.qty, 0);
 }
 
 export function fundraisingView(
   fundraising: WishlistFundraising,
-  items: Pick<WishlistItem, "tier" | "priceCents" | "qty">[],
+  items: Array<Pick<WishlistItem, "tier" | "priceCents" | "qty"> & { status?: WishlistItem["status"] }>,
   fallbackDonationUrl?: string | null,
 ): WishlistFundraisingView {
   const goalIsCustom = fundraising.goalCents > 0;

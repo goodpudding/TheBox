@@ -185,7 +185,7 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
               <div className="flex gap-2">
                 <Input
                   aria-label={`Line ${i + 1} note`}
-                  placeholder="One year of Unlimited membership for one artist."
+                  placeholder="Six months of Unlimited membership for one artist."
                   value={u.detail}
                   onChange={(e) => setUses((all) => all.map((r) => (r.key === u.key ? { ...r, detail: e.target.value } : r)))}
                 />
