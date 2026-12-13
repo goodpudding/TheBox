@@ -8,7 +8,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatWishlistPrice } from "@/lib/data/wishlist";
 import { formatDateTime } from "@/lib/format";
+import { MAX_FUND_USES } from "@/lib/data";
 import type { WishlistFundraising, WishlistFundraisingView } from "@/lib/data";
+
+interface UseRow {
+  key: string;
+  id?: string;
+  title: string;
+  detail: string;
+  qty: string;
+  price: string;
+}
+
+let rowKey = 0;
+const nextKey = () => `row-${++rowKey}`;
 
 function dollars(cents: number): string {
   return cents > 0 ? (cents / 100).toFixed(2) : "";
@@ -26,6 +39,7 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
   const [goal, setGoal] = useState("");
   const [offline, setOffline] = useState("");
   const [url, setUrl] = useState("");
+  const [uses, setUses] = useState<UseRow[]>([]);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +51,16 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
       setGoal(dollars(row.goalCents));
       setOffline(dollars(row.offlineCents));
       setUrl(row.donationUrl);
+      setUses(
+        row.uses.map((u) => ({
+          key: nextKey(),
+          id: u.id,
+          title: u.title,
+          detail: u.detail,
+          qty: String(u.qty),
+          price: (u.unitCents / 100).toFixed(2),
+        })),
+      );
     })();
   }, [provider, revision]);
 
@@ -50,6 +74,13 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
         goalCents: toCents(goal),
         offlineCents: toCents(offline),
         donationUrl: url,
+        uses: uses.map((u) => ({
+          id: u.id,
+          title: u.title,
+          detail: u.detail,
+          qty: Number(u.qty),
+          unitCents: toCents(u.price),
+        })),
       });
       setMessage("Saved. The meter on /wishlist shows the new numbers.");
       bump();
@@ -69,7 +100,7 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         The public page shows {formatWishlistPrice(view.raisedCents)} raised of{" "}
         {formatWishlistPrice(view.goalCents)}
-        {view.goalIsCustom ? "" : " (the core build total)"}. Money given
+        {view.goalIsCustom ? "" : " (the core build plus everything below)"}. Money given
         through the Zeffy form is counted every hour; add cash and checks
         yourself.
       </p>
@@ -104,7 +135,9 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
             />
-            <p className="text-xs text-secondary">Empty uses the core build total.</p>
+            <p className="text-xs text-secondary">
+              Empty adds up the core build and the lines below.
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="fund-offline">Cash and checks given ($)</Label>
@@ -117,6 +150,70 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
             />
           </div>
         </div>
+        <fieldset className="space-y-3">
+          <legend className="font-display text-base font-semibold text-brown">
+            Where the money goes
+          </legend>
+          <p className="text-xs text-secondary">
+            Shown under the meter, after the equipment. Price is for one; the
+            page multiplies by the quantity.
+          </p>
+          {uses.map((u, i) => (
+            <div key={u.key} className="space-y-2 rounded-lg border border-border p-3">
+              <div className="grid gap-2 sm:grid-cols-[1fr_5rem_7rem]">
+                <Input
+                  aria-label={`Line ${i + 1} name`}
+                  placeholder="Unlimited memberships for local artists"
+                  value={u.title}
+                  onChange={(e) => setUses((all) => all.map((r) => (r.key === u.key ? { ...r, title: e.target.value } : r)))}
+                />
+                <Input
+                  aria-label={`Line ${i + 1} quantity`}
+                  inputMode="numeric"
+                  placeholder="Qty"
+                  value={u.qty}
+                  onChange={(e) => setUses((all) => all.map((r) => (r.key === u.key ? { ...r, qty: e.target.value } : r)))}
+                />
+                <Input
+                  aria-label={`Line ${i + 1} price for one ($)`}
+                  inputMode="decimal"
+                  placeholder="Each ($)"
+                  value={u.price}
+                  onChange={(e) => setUses((all) => all.map((r) => (r.key === u.key ? { ...r, price: e.target.value } : r)))}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  aria-label={`Line ${i + 1} note`}
+                  placeholder="One year of Unlimited membership for one artist."
+                  value={u.detail}
+                  onChange={(e) => setUses((all) => all.map((r) => (r.key === u.key ? { ...r, detail: e.target.value } : r)))}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setUses((all) => all.filter((r) => r.key !== u.key))}
+                >
+                  Remove
+                </Button>
+              </div>
+            </div>
+          ))}
+          {uses.length < MAX_FUND_USES ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setUses((all) => [
+                  ...all,
+                  { key: nextKey(), title: "", detail: "", qty: "1", price: "" },
+                ])
+              }
+            >
+              Add a line
+            </Button>
+          ) : null}
+        </fieldset>
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save meter"}
         </Button>

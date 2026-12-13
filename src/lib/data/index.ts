@@ -36,11 +36,14 @@ export {
 export type { WishlistPriceBandId, WishlistStats } from "./wishlist";
 export {
   DEFAULT_WISHLIST_FUNDRAISING,
+  MAX_FUND_USES,
   coreBuildCents,
   fundraisingView,
   normalizeWishlistFundraising,
 } from "./fundraising";
 export type {
+  FundUse,
+  FundUseView,
   WishlistFundraising,
   WishlistFundraisingInput,
   WishlistFundraisingView,

@@ -26,7 +26,7 @@ describe("wishlist fundraising", () => {
   it("uses the core build total when no goal is set", () => {
     expect(coreBuildCents(items)).toBe(25_000);
     const view = fundraisingView(
-      { ...DEFAULT_WISHLIST_FUNDRAISING, zeffyRaisedCents: 5_000, offlineCents: 2_500 },
+      { ...DEFAULT_WISHLIST_FUNDRAISING, uses: [], zeffyRaisedCents: 5_000, offlineCents: 2_500 },
       items,
     );
     expect(view.goalCents).toBe(25_000);
@@ -236,5 +236,48 @@ describe("wishlist Zeffy form from its edit link", () => {
   it("keeps the wishlist form when the saved record predates it", () => {
     expect(normalizeWishlistFundraising({}).donationUrl).toBe(WISHLIST_ZEFFY_FORM_URL);
     expect(normalizeWishlistFundraising({ donationUrl: "" }).donationUrl).toBe("");
+  });
+});
+
+describe("where the money goes", () => {
+  it("starts with the artist memberships and counts them in the goal", () => {
+    const view = fundraisingView(DEFAULT_WISHLIST_FUNDRAISING, items);
+    expect(view.uses.map((u) => [u.qty, u.totalCents])).toEqual([
+      [5, 720_000],
+      [10, 400_000],
+    ]);
+    expect(view.equipmentCents).toBe(25_000);
+    expect(view.goalCents).toBe(25_000 + 720_000 + 400_000);
+  });
+
+  it("checks each line staff save and keeps the list when none is sent", () => {
+    const now = "2026-12-13T22:40:00Z";
+    const kept = applyFundraisingInput(
+      DEFAULT_WISHLIST_FUNDRAISING,
+      { goalCents: 0, offlineCents: 0, donationUrl: "" },
+      now,
+    );
+    expect(kept.uses).toHaveLength(2);
+    const changed = applyFundraisingInput(
+      DEFAULT_WISHLIST_FUNDRAISING,
+      {
+        goalCents: 0,
+        offlineCents: 0,
+        donationUrl: "",
+        uses: [{ title: "Youth class seats", detail: "", qty: 8, unitCents: 7_500 }],
+      },
+      now,
+    );
+    expect(changed.uses).toEqual([
+      { id: "use-1", title: "Youth class seats", detail: "", qty: 8, unitCents: 7_500 },
+    ]);
+    expect(() =>
+      applyFundraisingInput(
+        DEFAULT_WISHLIST_FUNDRAISING,
+        { goalCents: 0, offlineCents: 0, donationUrl: "", uses: [{ title: "", detail: "", qty: 1, unitCents: 1 }] },
+        now,
+      ),
+    ).toThrow(/needs a name/);
+    expect(normalizeWishlistFundraising({ uses: [] }).uses).toEqual([]);
   });
 });

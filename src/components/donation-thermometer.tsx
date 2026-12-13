@@ -14,7 +14,7 @@ export function DonationThermometer({
   fundraising: WishlistFundraisingView;
   contactEmail: string;
 }) {
-  const { goalCents, raisedCents, percent, donateUrl } = fundraising;
+  const { goalCents, raisedCents, percent, donateUrl, equipmentCents, uses } = fundraising;
   const shown = Math.round(percent);
   // Keep a sliver of colour in the tube so an empty meter still reads as one.
   const fill = Math.max(percent, raisedCents > 0 ? 3 : 0);
@@ -62,9 +62,43 @@ export function DonationThermometer({
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-secondary">
             {toGoCents > 0
-              ? `${formatWishlistPrice(toGoCents)} to go. Money given here buys the items on this list, starting with the core build.`
+              ? `${formatWishlistPrice(toGoCents)} to go. Here's where the money goes.`
               : "We reached the goal. Thank you! Gifts now go to the stretch goals."}
           </p>
+          <ul aria-label="Where the money goes" className="mt-4 max-w-xl divide-y divide-border text-sm">
+            {equipmentCents > 0 ? (
+              <li className="flex items-baseline justify-between gap-4 py-2">
+                <span>
+                  <span className="font-medium text-brown">Equipment for the shop</span>
+                  <span className="block text-secondary">
+                    The core build on the list below.
+                  </span>
+                </span>
+                <span className="shrink-0 font-medium text-brown">
+                  {formatWishlistPrice(equipmentCents)}
+                </span>
+              </li>
+            ) : null}
+            {uses.map((u) => (
+              <li key={u.id} className="flex items-baseline justify-between gap-4 py-2">
+                <span>
+                  <span className="font-medium text-brown">
+                    {u.qty > 1 ? `${u.qty} ` : ""}
+                    {u.title}
+                  </span>
+                  {u.detail ? (
+                    <span className="block text-secondary">
+                      {u.detail}
+                      {u.qty > 1 ? ` ${formatWishlistPrice(u.unitCents)} each.` : ""}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 font-medium text-brown">
+                  {formatWishlistPrice(u.totalCents)}
+                </span>
+              </li>
+            ))}
+          </ul>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             {donateUrl ? (
               <Button asChild>

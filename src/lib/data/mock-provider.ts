@@ -2982,6 +2982,7 @@ export class MockDataProvider implements DataProvider {
         goalCents: after.goalCents,
         offlineCents: after.offlineCents,
         donationUrl: after.donationUrl,
+        uses: after.uses.map((u) => `${u.qty} x ${u.title} @ ${u.unitCents}`),
       },
     });
     return { ...after };

@@ -7,8 +7,49 @@ import type { WishlistItem } from "./types";
  * Money only: items people buy and drop off show on the list as received,
  * not on the meter, so nothing is counted twice when donated cash buys an item.
  */
+/**
+ * One thing donated money pays for besides the equipment list, like a
+ * sponsored membership for a local artist. Shown under the meter.
+ */
+export interface FundUse {
+  id: string;
+  title: string;
+  /** One line on what each one covers, e.g. "One year of Unlimited for one artist." */
+  detail: string;
+  qty: number;
+  /** Price of one, in cents. */
+  unitCents: number;
+}
+
+export const MAX_FUND_USES = 20;
+
+/**
+ * Starter sponsorships (Dec 13): 5 Unlimited and 10 Maker memberships for local
+ * artists, a year each, at the /join rates that day (Unlimited $120 a month,
+ * Maker $400 a year). Staff edit or remove these in Admin.
+ */
+export const DEFAULT_FUND_USES: FundUse[] = [
+  {
+    id: "unlimited-artists",
+    title: "Unlimited memberships for local artists",
+    detail: "One year of Unlimited membership for one artist.",
+    qty: 5,
+    unitCents: 120_00 * 12,
+  },
+  {
+    id: "maker-artists",
+    title: "Maker memberships for local artists",
+    detail: "One year of Maker membership for one artist.",
+    qty: 10,
+    unitCents: 400_00,
+  },
+];
+
 export interface WishlistFundraising {
-  /** Goal in cents. 0 means "the core build": every core item, needed or received. */
+  /**
+   * Goal in cents. 0 means the full list: every core item, needed or received,
+   * plus everything under "where the money goes".
+   */
   goalCents: number;
   /** Cash, checks and other gifts staff add by hand, in cents. */
   offlineCents: number;
@@ -25,6 +66,8 @@ export interface WishlistFundraising {
   zeffyRaisedCents: number;
   zeffyCheckedAt: string | null;
   updatedAt: string | null;
+  /** What the money pays for besides equipment. */
+  uses: FundUse[];
 }
 
 /** The equipment donation form made for the wishlist in Zeffy (Dec 13). */
@@ -40,6 +83,7 @@ export const DEFAULT_WISHLIST_FUNDRAISING: WishlistFundraising = {
   zeffyRaisedCents: 0,
   zeffyCheckedAt: null,
   updatedAt: null,
+  uses: DEFAULT_FUND_USES.map((u) => ({ ...u })),
 };
 
 function cents(value: unknown): number {
@@ -49,6 +93,26 @@ function cents(value: unknown): number {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeFundUses(raw: unknown): FundUse[] {
+  if (!Array.isArray(raw)) return DEFAULT_FUND_USES.map((u) => ({ ...u }));
+  const out: FundUse[] = [];
+  for (const item of raw.slice(0, MAX_FUND_USES)) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const title = text(r.title);
+    const qty = Math.round(Number(r.qty));
+    if (!title || !Number.isFinite(qty) || qty < 1) continue;
+    out.push({
+      id: text(r.id) || `use-${out.length + 1}`,
+      title,
+      detail: text(r.detail),
+      qty,
+      unitCents: cents(r.unitCents),
+    });
+  }
+  return out;
 }
 
 /** A missing or damaged field takes its default, one field at a time. */
@@ -63,13 +127,22 @@ export function normalizeWishlistFundraising(raw: unknown): WishlistFundraising 
     zeffyRaisedCents: cents(r.zeffyRaisedCents),
     zeffyCheckedAt: text(r.zeffyCheckedAt) || null,
     updatedAt: text(r.updatedAt) || null,
+    uses: normalizeFundUses(r.uses),
   };
+}
+
+export interface FundUseView extends FundUse {
+  totalCents: number;
 }
 
 export interface WishlistFundraisingView {
   goalCents: number;
-  /** True when staff set the goal; false when it is the core build total. */
+  /** True when staff set the goal; false when it is the full list's total. */
   goalIsCustom: boolean;
+  /** The core build: every core item on the equipment list. */
+  equipmentCents: number;
+  /** What the money pays for besides equipment, with each line's total. */
+  uses: FundUseView[];
   raisedCents: number;
   zeffyRaisedCents: number;
   offlineCents: number;
@@ -94,7 +167,10 @@ export function fundraisingView(
   fallbackDonationUrl?: string | null,
 ): WishlistFundraisingView {
   const goalIsCustom = fundraising.goalCents > 0;
-  const goalCents = goalIsCustom ? fundraising.goalCents : coreBuildCents(items);
+  const equipmentCents = coreBuildCents(items);
+  const uses = fundraising.uses.map((u) => ({ ...u, totalCents: u.unitCents * u.qty }));
+  const usesCents = uses.reduce((sum, u) => sum + u.totalCents, 0);
+  const goalCents = goalIsCustom ? fundraising.goalCents : equipmentCents + usesCents;
   const raisedCents = fundraising.zeffyRaisedCents + fundraising.offlineCents;
   const percent =
     goalCents > 0 ? Math.min(100, Math.max(0, (raisedCents / goalCents) * 100)) : 0;
@@ -105,6 +181,8 @@ export function fundraisingView(
   return {
     goalCents,
     goalIsCustom,
+    equipmentCents,
+    uses,
     raisedCents,
     zeffyRaisedCents: fundraising.zeffyRaisedCents,
     offlineCents: fundraising.offlineCents,
@@ -208,6 +286,37 @@ export interface WishlistFundraisingInput {
   goalCents: number;
   offlineCents: number;
   donationUrl: string;
+  /** Leave out to keep the current list. */
+  uses?: Array<Omit<FundUse, "id"> & { id?: string }>;
+}
+
+function checkFundUses(input: NonNullable<WishlistFundraisingInput["uses"]>): FundUse[] {
+  if (input.length > MAX_FUND_USES) {
+    throw new Error(`Keep "where the money goes" to ${MAX_FUND_USES} lines or fewer.`);
+  }
+  const used = new Set<string>();
+  return input.map((u, i) => {
+    const title = text(u.title);
+    if (!title || title.length > 120) {
+      throw new Error(`Line ${i + 1} needs a name of 120 characters or fewer.`);
+    }
+    const detail = text(u.detail);
+    if (detail.length > 300) {
+      throw new Error(`Keep the note on line ${i + 1} to 300 characters or fewer.`);
+    }
+    const qty = Math.round(Number(u.qty));
+    if (!Number.isFinite(qty) || qty < 1 || qty > 999) {
+      throw new Error(`Line ${i + 1} needs a quantity from 1 to 999.`);
+    }
+    const unit = Math.round(Number(u.unitCents));
+    if (!Number.isFinite(unit) || unit < 0 || unit > 10_000_000_00) {
+      throw new Error(`Line ${i + 1} needs a price of zero or more.`);
+    }
+    let id = text(u.id) || `use-${i + 1}`;
+    while (used.has(id)) id = `${id}-${i + 1}`;
+    used.add(id);
+    return { id, title, detail, qty, unitCents: unit };
+  });
 }
 
 /** Check what staff typed; throws a plain message on the first bad value. */
@@ -224,6 +333,7 @@ export function applyFundraisingInput(
   if (!Number.isFinite(offline) || offline < 0 || offline > 10_000_000_00) {
     throw new Error("Enter the cash and checks given as zero or more.");
   }
+  const uses = input.uses ? checkFundUses(input.uses) : current.uses;
   const url = text(input.donationUrl);
   if (url && (url.length > 1000 || !/^https:\/\/[^\s<>"]+$/i.test(url))) {
     throw new Error("The donation link must be a web address that starts with https://");
@@ -241,6 +351,7 @@ export function applyFundraisingInput(
     zeffyPublicUrl: sameForm ? current.zeffyPublicUrl : null,
     zeffyRaisedCents: sameForm ? current.zeffyRaisedCents : 0,
     zeffyCheckedAt: sameForm ? current.zeffyCheckedAt : null,
+    uses,
     updatedAt: now,
   };
 }
