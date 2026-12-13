@@ -25,6 +25,7 @@ export {
 export {
   canMarkWishlistPurchased,
   formatWishlistPrice,
+  hasWishlistPrice,
   isNeededWishlistItem,
   isRecentlyFunded,
   matchesWishlistPriceBand,

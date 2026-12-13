@@ -4,23 +4,39 @@ import { cloneFixtures, loadFixtures } from "./load-fixtures";
 import {
   canMarkWishlistPurchased,
   formatWishlistPrice,
+  groupNeededByZone,
+  hasWishlistPrice,
   matchZeffyPaymentToWishlistItem,
   wishlistStats,
 } from "./wishlist";
 
 describe("wishlist catalog", () => {
+  it("lists the small things with no set price, and no fume extractor", async () => {
+    const provider = createMockDataProvider(null);
+    const { zones, items } = await provider.getWishlistCatalog();
+    expect(items.some((i) => /fume extractor/i.test(i.name))).toBe(false);
+    const coffee = items.find((i) => i.name === "Coffee maker");
+    expect(coffee?.zoneId).toBe("lounge");
+    expect(coffee && hasWishlistPrice(coffee)).toBe(false);
+    // Only "Any price" shows an item with no set price.
+    const under50 = groupNeededByZone(zones, items, { priceBand: "u50" });
+    expect(under50.flatMap((g) => g.items).some((i) => i.priceCents === 0)).toBe(false);
+    const all = groupNeededByZone(zones, items, { priceBand: "all" });
+    expect(all.flatMap((g) => g.items).some((i) => i.name === "Couch")).toBe(true);
+  });
+
   it("loads zones and needed items from fixtures", async () => {
     const provider = createMockDataProvider(null);
     const catalog = await provider.getWishlistCatalog();
     expect(catalog.zones.map((z) => z.id)).toEqual([
       "build",
       "wood",
-      "laser",
       "print3d",
       "press",
       "commons",
       "craft",
       "textiles",
+      "lounge",
     ]);
     expect(catalog.items.length).toBeGreaterThan(60);
     expect(catalog.items.every((i) => i.status === "needed")).toBe(true);

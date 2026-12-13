@@ -15,6 +15,7 @@ import {
   canMarkWishlistPurchased,
   formatWishlistPrice,
   groupNeededByZone,
+  hasWishlistPrice,
   WISHLIST_PRICE_BANDS,
   type WishlistPriceBandId,
 } from "@/lib/data/wishlist";
@@ -276,7 +277,9 @@ export default function WishlistPage() {
             >
               All areas
             </FilterChip>
-            {catalog.zones.map((z) => (
+            {catalog.zones
+              .filter((z) => needed.some((i) => i.zoneId === z.id))
+              .map((z) => (
               <FilterChip
                 key={z.id}
                 pressed={zoneId === z.id}
@@ -433,13 +436,24 @@ function WishlistRow({
           ) : null}
         </div>
         <div className="shrink-0 text-right">
-          <p className="font-display text-lg font-semibold text-brown">
-            {formatWishlistPrice(item.priceCents, item.estimated)}
-          </p>
-          <p className="mt-0.5 text-xs text-secondary">
-            {unit}
-            {line != null ? ` · ${formatWishlistPrice(line)} for all` : ""}
-          </p>
+          {hasWishlistPrice(item) ? (
+            <>
+              <p className="font-display text-lg font-semibold text-brown">
+                {formatWishlistPrice(item.priceCents, item.estimated)}
+              </p>
+              <p className="mt-0.5 text-xs text-secondary">
+                {unit}
+                {line != null ? ` · ${formatWishlistPrice(line)} for all` : ""}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-display text-lg font-semibold text-brown">
+                Any brand
+              </p>
+              <p className="mt-0.5 text-xs text-secondary">no set price</p>
+            </>
+          )}
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">

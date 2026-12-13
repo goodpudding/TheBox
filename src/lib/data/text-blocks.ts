@@ -94,7 +94,7 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
   {
     slug: "wishlist-cash-and-sponsors",
     title: "Wishlist page: giving cash, and named sponsorships",
-    html: '<p>Rather give cash toward a station? <a href="{donateUrl}" target="_blank" rel="noopener noreferrer">Donate here</a>. Big-ticket items (table saw, fume extractor, UV printer) also work as named sponsorships — ask about putting your business’s name on a station.</p>',
+    html: '<p>Rather give cash? Unrestricted gifts let us buy whatever the space needs most. <a href="{donateUrl}" target="_blank" rel="noopener noreferrer">Donate here</a>. Big-ticket items (table saw, dust collection, UV printer) also work as named sponsorships — ask about putting your business’s name on a station.</p>',
   },
   {
     slug: "wishlist-prices-note",
