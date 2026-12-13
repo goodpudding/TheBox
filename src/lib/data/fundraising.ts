@@ -12,21 +12,31 @@ export interface WishlistFundraising {
   goalCents: number;
   /** Cash, checks and other gifts staff add by hand, in cents. */
   offlineCents: number;
-  /** The Zeffy donation form people give through. Empty uses the site's general donation link. */
+  /**
+   * The Zeffy donation form people give through: its public page or its edit
+   * link from Zeffy's dashboard. Empty uses the site's general donation link.
+   */
   donationUrl: string;
   /** The Zeffy campaign behind donationUrl, found by the hourly sync. */
   zeffyCampaignId: string | null;
+  /** That campaign's public page on Zeffy, as Zeffy reports it. */
+  zeffyPublicUrl: string | null;
   /** Everything given through that form so far, in cents, as of zeffyCheckedAt. */
   zeffyRaisedCents: number;
   zeffyCheckedAt: string | null;
   updatedAt: string | null;
 }
 
+/** The equipment donation form made for the wishlist in Zeffy (Dec 13). */
+export const WISHLIST_ZEFFY_FORM_URL =
+  "https://www.zeffy.com/en-US/o/donations/forms/edit?donationFormId=f2541d1a-9723-472f-bc7e-b01a68a65475";
+
 export const DEFAULT_WISHLIST_FUNDRAISING: WishlistFundraising = {
   goalCents: 0,
   offlineCents: 0,
-  donationUrl: "",
+  donationUrl: WISHLIST_ZEFFY_FORM_URL,
   zeffyCampaignId: null,
+  zeffyPublicUrl: null,
   zeffyRaisedCents: 0,
   zeffyCheckedAt: null,
   updatedAt: null,
@@ -47,8 +57,9 @@ export function normalizeWishlistFundraising(raw: unknown): WishlistFundraising 
   return {
     goalCents: cents(r.goalCents),
     offlineCents: cents(r.offlineCents),
-    donationUrl: text(r.donationUrl),
+    donationUrl: typeof r.donationUrl === "string" ? r.donationUrl.trim() : WISHLIST_ZEFFY_FORM_URL,
     zeffyCampaignId: text(r.zeffyCampaignId) || null,
+    zeffyPublicUrl: text(r.zeffyPublicUrl) || null,
     zeffyRaisedCents: cents(r.zeffyRaisedCents),
     zeffyCheckedAt: text(r.zeffyCheckedAt) || null,
     updatedAt: text(r.updatedAt) || null,
@@ -87,7 +98,10 @@ export function fundraisingView(
   const raisedCents = fundraising.zeffyRaisedCents + fundraising.offlineCents;
   const percent =
     goalCents > 0 ? Math.min(100, Math.max(0, (raisedCents / goalCents) * 100)) : 0;
-  const donateUrl = safeDonationUrl(fundraising.donationUrl) ?? safeDonationUrl(fallbackDonationUrl);
+  const donateUrl =
+    safeDonationUrl(fundraising.zeffyPublicUrl) ??
+    (isZeffyDashboardUrl(fundraising.donationUrl) ? null : safeDonationUrl(fundraising.donationUrl)) ??
+    safeDonationUrl(fallbackDonationUrl);
   return {
     goalCents,
     goalIsCustom,
@@ -107,6 +121,38 @@ export function safeDonationUrl(url: string | null | undefined): string | null {
   if (!u || !/^https:\/\/[^\s<>"]+$/i.test(u)) return null;
   if (/example-the-box/i.test(u)) return null;
   return u;
+}
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** A link into Zeffy's staff dashboard (like a form's edit page), which donors can't use. */
+export function isZeffyDashboardUrl(url: string | null | undefined): boolean {
+  const u = text(url);
+  if (!u) return false;
+  try {
+    const parsed = new URL(u);
+    if (!/(^|\.)zeffy\.com$/i.test(parsed.hostname)) return false;
+    return /^\/([a-z]{2}(-[a-z]{2})?\/)?o\//i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** The form id in a Zeffy link: the donationFormId of an edit link, or an id in the path. */
+export function zeffyFormIdFromUrl(url: string | null | undefined): string | null {
+  const u = text(url);
+  if (!u) return null;
+  try {
+    const parsed = new URL(u);
+    for (const key of ["donationFormId", "formId", "campaignId"]) {
+      const v = parsed.searchParams.get(key);
+      if (v && UUID.test(v)) return v.match(UUID)![0].toLowerCase();
+    }
+    const inPath = parsed.pathname.match(UUID);
+    return inPath ? inPath[0].toLowerCase() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Same page, whatever the language prefix, query or trailing slash. */
@@ -129,6 +175,12 @@ export function findDonationCampaign<T extends { id: string; url?: string | null
   campaigns: T[],
   donationUrl: string,
 ): T | null {
+  const formId = zeffyFormIdFromUrl(donationUrl);
+  if (formId) {
+    const byId = campaigns.find((c) => c.id.toLowerCase() === formId);
+    if (byId) return byId;
+  }
+  if (isZeffyDashboardUrl(donationUrl)) return null;
   const want = normalizeZeffyUrl(donationUrl);
   if (!want) return null;
   return campaigns.find((c) => normalizeZeffyUrl(c.url) === want) ?? null;
@@ -176,7 +228,9 @@ export function applyFundraisingInput(
   if (url && (url.length > 1000 || !/^https:\/\/[^\s<>"]+$/i.test(url))) {
     throw new Error("The donation link must be a web address that starts with https://");
   }
-  const sameForm = normalizeZeffyUrl(url) === normalizeZeffyUrl(current.donationUrl);
+  const sameForm =
+    normalizeZeffyUrl(url) === normalizeZeffyUrl(current.donationUrl) &&
+    zeffyFormIdFromUrl(url) === zeffyFormIdFromUrl(current.donationUrl);
   return {
     ...current,
     goalCents: goal,
@@ -184,6 +238,7 @@ export function applyFundraisingInput(
     donationUrl: url,
     // A new form starts its own count at the next sync.
     zeffyCampaignId: sameForm ? current.zeffyCampaignId : null,
+    zeffyPublicUrl: sameForm ? current.zeffyPublicUrl : null,
     zeffyRaisedCents: sameForm ? current.zeffyRaisedCents : 0,
     zeffyCheckedAt: sameForm ? current.zeffyCheckedAt : null,
     updatedAt: now,

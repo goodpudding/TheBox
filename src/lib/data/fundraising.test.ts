@@ -6,9 +6,12 @@ import {
   findDonationCampaign,
   fundraisingView,
   normalizeWishlistFundraising,
+  WISHLIST_ZEFFY_FORM_URL,
+  isZeffyDashboardUrl,
   normalizeZeffyUrl,
   safeDonationUrl,
   sumSucceededPayments,
+  zeffyFormIdFromUrl,
 } from "./fundraising";
 import { createMockDataProvider } from "./mock-provider";
 import { syncWishlistDonationsWith } from "@/lib/sync/wishlist-donations";
@@ -52,7 +55,7 @@ describe("wishlist fundraising", () => {
     const f = normalizeWishlistFundraising({ goalCents: "abc", offlineCents: -4, donationUrl: 7 });
     expect(f.goalCents).toBe(0);
     expect(f.offlineCents).toBe(0);
-    expect(f.donationUrl).toBe("");
+    expect(f.donationUrl).toBe(WISHLIST_ZEFFY_FORM_URL);
   });
 
   it("matches a Zeffy form whatever the language prefix", () => {
@@ -174,17 +177,64 @@ describe("wishlist donation sync", () => {
     await expect(
       syncWishlistDonationsWith({
         ...deps,
-        load: async () => ({ fundraising: DEFAULT_WISHLIST_FUNDRAISING, fallbackUrl: null }),
+        load: async () => ({
+          fundraising: { ...DEFAULT_WISHLIST_FUNDRAISING, donationUrl: "" },
+          fallbackUrl: null,
+        }),
       }),
     ).resolves.toEqual({ status: "skipped", reason: "no_form" });
     await expect(
       syncWishlistDonationsWith({
         ...deps,
         load: async () => ({
-          fundraising: DEFAULT_WISHLIST_FUNDRAISING,
+          fundraising: { ...DEFAULT_WISHLIST_FUNDRAISING, donationUrl: "" },
           fallbackUrl: "https://www.zeffy.com/en-US/donation-form/missing",
         }),
       }),
     ).resolves.toEqual({ status: "skipped", reason: "form_not_found" });
+  });
+});
+
+describe("wishlist Zeffy form from its edit link", () => {
+  const FORM_ID = "f2541d1a-9723-472f-bc7e-b01a68a65475";
+
+  it("reads the form id and never sends donors to the edit page", () => {
+    expect(zeffyFormIdFromUrl(WISHLIST_ZEFFY_FORM_URL)).toBe(FORM_ID);
+    expect(isZeffyDashboardUrl(WISHLIST_ZEFFY_FORM_URL)).toBe(true);
+    expect(isZeffyDashboardUrl("https://www.zeffy.com/en-US/donation-form/the-box")).toBe(false);
+    const view = fundraisingView(DEFAULT_WISHLIST_FUNDRAISING, items);
+    expect(view.donateUrl).toBeNull();
+  });
+
+  it("finds the campaign by id and uses its public page for the button", async () => {
+    let saved: unknown = null;
+    const result = await syncWishlistDonationsWith(
+      {
+        load: async () => ({ fundraising: DEFAULT_WISHLIST_FUNDRAISING, fallbackUrl: null }),
+        save: async (next) => {
+          saved = next;
+        },
+        listCampaigns: async () => [
+          { id: "other", url: "https://www.zeffy.com/en-US/donation-form/snacks" },
+          { id: FORM_ID, url: "https://www.zeffy.com/en-US/donation-form/equipment" },
+        ],
+        listPayments: async (id) =>
+          id === FORM_ID ? [{ id: "p1", amount: 2_500, status: "succeeded" }] : [],
+      },
+      new Date("2026-12-13T23:00:00Z"),
+    );
+    expect(result).toEqual({ status: "counted", campaignId: FORM_ID, raisedCents: 2_500 });
+    expect(saved).toMatchObject({
+      zeffyCampaignId: FORM_ID,
+      zeffyPublicUrl: "https://www.zeffy.com/en-US/donation-form/equipment",
+    });
+    const view = fundraisingView(normalizeWishlistFundraising(saved), items);
+    expect(view.donateUrl).toBe("https://www.zeffy.com/en-US/donation-form/equipment");
+    expect(view.zeffyConnected).toBe(true);
+  });
+
+  it("keeps the wishlist form when the saved record predates it", () => {
+    expect(normalizeWishlistFundraising({}).donationUrl).toBe(WISHLIST_ZEFFY_FORM_URL);
+    expect(normalizeWishlistFundraising({ donationUrl: "" }).donationUrl).toBe("");
   });
 });

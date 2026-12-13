@@ -37,18 +37,21 @@ export async function syncWishlistDonationsWith(
   const formUrl = safeDonationUrl(fundraising.donationUrl) ?? safeDonationUrl(fallbackUrl);
   if (!formUrl) return { status: "skipped", reason: "no_form" };
 
-  let campaignId = fundraising.zeffyCampaignId;
+  // Look the form up every run, so its public page stays current.
+  const campaigns = await deps.listCampaigns();
+  const campaign =
+    (fundraising.zeffyCampaignId
+      ? campaigns.find((c) => c.id === fundraising.zeffyCampaignId)
+      : null) ?? findDonationCampaign(campaigns, formUrl);
+  const campaignId = campaign?.id ?? fundraising.zeffyCampaignId;
   if (!campaignId) {
-    const campaign = findDonationCampaign(await deps.listCampaigns(), formUrl);
-    if (!campaign) {
-      return { status: "skipped", reason: "form_not_found" };
-    }
-    campaignId = campaign.id;
+    return { status: "skipped", reason: "form_not_found" };
   }
   const raisedCents = sumSucceededPayments(await deps.listPayments(campaignId));
   await deps.save({
     ...fundraising,
     zeffyCampaignId: campaignId,
+    zeffyPublicUrl: safeDonationUrl(campaign?.url) ?? fundraising.zeffyPublicUrl,
     zeffyRaisedCents: raisedCents,
     zeffyCheckedAt: now.toISOString(),
   });

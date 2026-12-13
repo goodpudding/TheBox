@@ -90,8 +90,8 @@ export function WishlistFundraisingForm({ view }: { view: WishlistFundraisingVie
             {view.zeffyConnected
               ? `Connected. ${formatWishlistPrice(view.zeffyRaisedCents)} given on Zeffy${view.zeffyCheckedAt ? `, checked ${formatDateTime(view.zeffyCheckedAt)}` : ""}.`
               : stored?.donationUrl
-                ? "Not matched to a Zeffy form yet. The next hourly sync looks it up."
-                : "The Donate button uses this link. Leave it empty to use the general donation link from Settings."}
+                ? "Not matched to a Zeffy form yet. The next hourly sync looks it up, and the Donate button goes to the form's public page once it's found."
+                : "Paste the form's page or its edit link from Zeffy. Leave it empty to use the general donation link from Settings."}
           </p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
