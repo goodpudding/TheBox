@@ -56,7 +56,7 @@ describe("wishlist catalog", () => {
     expect(saw?.priceCents).toBe(89900);
     expect(saw?.tier).toBe("core");
     expect(filament?.qty).toBe(40);
-    expect(filament?.priceCents).toBe(1481);
+    expect(filament?.priceCents).toBe(1169);
     expect(uv?.note).toMatch(/most-requested/i);
   });
 });

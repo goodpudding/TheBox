@@ -99,7 +99,7 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
   {
     slug: "wishlist-prices-note",
     title: "Wishlist page: note about prices",
-    html: "<p>Prices are US retail as checked September–October 2026, before sales tax. They move with sales, so the store page is the final word. Prices marked “about” depend on the local store (lumber, pegboard) or haven’t been confirmed yet.</p>",
+    html: "<p>Prices are US retail as checked September–December 2026, before sales tax. They move with sales, so the store page is the final word. Prices marked “about” depend on the local store (lumber, pegboard) or haven’t been confirmed yet.</p>",
   },
 
   // Staff, history, events
