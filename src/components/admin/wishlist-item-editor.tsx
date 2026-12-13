@@ -6,7 +6,9 @@ import { useData } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { WishlistItem, WishlistZone } from "@/lib/data";
+import { formatWishlistPrice, hasWishlistPrice } from "@/lib/data/wishlist";
+import { formatDateTime } from "@/lib/format";
+import type { WishlistItem, WishlistItemView, WishlistZone } from "@/lib/data";
 
 type Draft = {
   id?: string;
@@ -34,33 +36,58 @@ function draftFrom(item: WishlistItem): Draft {
   };
 }
 
+type StatusFilter = "all" | "needed" | "fulfilled";
+
 /**
- * Add, change and remove wishlist items. The list above this on the page
- * handles what donors do (reports, marking purchased); this handles what the
- * shop is asking for.
+ * Every wishlist item in one list: add, edit, mark purchased or remove,
+ * the same way for all of them.
  */
 export function WishlistItemEditor({
   zones,
   items,
 }: {
   zones: WishlistZone[];
-  items: WishlistItem[];
+  items: WishlistItemView[];
 }) {
-  const { provider, bump } = useData();
-  const [zoneId, setZoneId] = useState<string>("");
+  const { provider, currentUser, bump } = useData();
+  const [zoneId, setZoneId] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const activeZone = zoneId || zones[0]?.id || "";
-  const inZone = useMemo(
+  const zoneOrder = useMemo(
+    () => new Map(zones.map((z) => [z.id, z.sortOrder])),
+    [zones],
+  );
+  const shown = useMemo(
     () =>
       items
-        .filter((i) => i.zoneId === activeZone)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
-    [items, activeZone],
+        .filter((i) => zoneId === "all" || i.zoneId === zoneId)
+        .filter((i) => statusFilter === "all" || i.status === statusFilter)
+        .sort(
+          (a, b) =>
+            (zoneOrder.get(a.zoneId) ?? 0) - (zoneOrder.get(b.zoneId) ?? 0) ||
+            a.sortOrder - b.sortOrder,
+        ),
+    [items, zoneId, statusFilter, zoneOrder],
   );
+  const neededCount = items.filter((i) => i.status === "needed").length;
+  const newItemZone = zoneId !== "all" ? zoneId : zones[0]?.id ?? "";
+
+  async function onMark(item: WishlistItem) {
+    if (!currentUser) return;
+    setError(null);
+    setMessage(null);
+    try {
+      await provider.adminMarkWishlistPurchased(item.id, currentUser.id);
+      setMessage(`Marked ${item.name} purchased. It is off the public list.`);
+      bump();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update.");
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -106,10 +133,15 @@ export function WishlistItemEditor({
 
   return (
     <section className="mt-14 border-t border-border pt-10">
-      <p className="eyebrow">Catalog</p>
+      <p className="eyebrow">Items</p>
       <h2 className="mt-2 font-display text-xl font-semibold text-brown">
-        Items on the wishlist
+        Everything on the wishlist
       </h2>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
+        {neededCount} still needed, {items.length - neededCount} purchased. Mark
+        an item purchased when someone bought it in the shop or emailed you;
+        it leaves the public list.
+      </p>
       <div className="mt-4">
         <AdminNotice message={message} error={error} />
       </div>
@@ -211,15 +243,16 @@ export function WishlistItemEditor({
         </form>
       ) : (
         <>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="mt-6 flex flex-wrap items-end gap-3">
             <div className="space-y-2">
               <Label htmlFor="wl-filter">Zone</Label>
               <select
                 id="wl-filter"
-                value={activeZone}
+                value={zoneId}
                 onChange={(e) => setZoneId(e.target.value)}
                 className="h-11 rounded-full border border-border bg-surface px-4 text-charcoal"
               >
+                <option value="all">All zones</option>
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
                     {z.name}
@@ -227,14 +260,27 @@ export function WishlistItemEditor({
                 ))}
               </select>
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="wl-status">Show</Label>
+              <select
+                id="wl-status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className="h-11 rounded-full border border-border bg-surface px-4 text-charcoal"
+              >
+                <option value="all">All items</option>
+                <option value="needed">Still needed</option>
+                <option value="fulfilled">Purchased</option>
+              </select>
+            </div>
             <Button
               type="button"
-              disabled={!activeZone}
+              disabled={!newItemZone}
               onClick={() => {
                 setMessage(null);
                 setError(null);
                 setDraft({
-                  zoneId: activeZone,
+                  zoneId: newItemZone,
                   name: "",
                   model: "",
                   qty: "1",
@@ -249,7 +295,7 @@ export function WishlistItemEditor({
             </Button>
           </div>
           <ul className="mt-6 divide-y divide-border border-y border-border">
-            {inZone.map((item) => (
+            {shown.map((item) => (
               <li
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -257,12 +303,35 @@ export function WishlistItemEditor({
                 <div className="min-w-0">
                   <p className="font-display font-semibold text-brown">{item.name}</p>
                   <p className="text-sm text-secondary">
-                    {item.model ? `${item.model} · ` : ""}${(item.priceCents / 100).toFixed(2)}
-                    {item.qty > 1 ? ` × ${item.qty}` : ""}
-                    {item.status === "fulfilled" ? " · purchased" : ""}
+                    {[
+                      item.zoneName,
+                      item.model || null,
+                      hasWishlistPrice(item)
+                        ? `${formatWishlistPrice(item.priceCents, item.estimated)}${item.qty > 1 ? ` × ${item.qty}` : ""}`
+                        : `Any brand${item.qty > 1 ? ` × ${item.qty}` : ""}`,
+                      item.tier === "stretch" ? "stretch goal" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <p className="text-sm">
+                    {item.status === "fulfilled" ? (
+                      <span className="text-primary-text">
+                        Purchased
+                        {item.fulfilledAt ? ` ${formatDateTime(item.fulfilledAt)}` : ""}
+                        {item.fulfilledBy === "zeffy" ? " · paid on Zeffy" : ""}
+                      </span>
+                    ) : (
+                      <span className="text-secondary">
+                        Still needed
+                        {item.pendingReportCount > 0
+                          ? ` · ${item.pendingReportCount} report${item.pendingReportCount === 1 ? "" : "s"} waiting above`
+                          : ""}
+                      </span>
+                    )}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -275,6 +344,16 @@ export function WishlistItemEditor({
                   >
                     Edit
                   </Button>
+                  {item.status === "needed" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label={`Mark ${item.name} purchased`}
+                      onClick={() => void onMark(item)}
+                    >
+                      Mark purchased
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"
@@ -287,8 +366,8 @@ export function WishlistItemEditor({
               </li>
             ))}
           </ul>
-          {inZone.length === 0 ? (
-            <p className="mt-4 text-secondary">Nothing in this zone yet.</p>
+          {shown.length === 0 ? (
+            <p className="mt-4 text-secondary">Nothing matches these filters.</p>
           ) : null}
         </>
       )}

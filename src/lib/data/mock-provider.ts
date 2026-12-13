@@ -150,6 +150,13 @@ import {
   matchZeffyPaymentToWishlistItem,
   wishlistStats,
 } from "./wishlist";
+import {
+  applyFundraisingInput,
+  fundraisingView,
+  normalizeWishlistFundraising,
+  type WishlistFundraising,
+  type WishlistFundraisingInput,
+} from "./fundraising";
 import { kioskPinPolicyError } from "@/lib/workstation/pin-policy";
 import type {
   AccessLog,
@@ -608,6 +615,9 @@ export class MockDataProvider implements DataProvider {
     this.state.wishlistZones ??= [];
     this.state.wishlistItems ??= [];
     this.state.wishlistPurchaseReports ??= [];
+    this.state.wishlistFundraising = normalizeWishlistFundraising(
+      this.state.wishlistFundraising,
+    );
     this.currentUserId =
       initialUserId === undefined ? "u-maya" : initialUserId;
   }
@@ -2944,7 +2954,37 @@ export class MockDataProvider implements DataProvider {
       items,
       recentlyFunded,
       stats: wishlistStats(this.state.wishlistItems),
+      fundraising: fundraisingView(
+        normalizeWishlistFundraising(this.state.wishlistFundraising),
+        this.state.wishlistItems,
+        this.state.settings.donationUrl,
+      ),
     };
+  }
+
+  async adminGetWishlistFundraising(): Promise<WishlistFundraising> {
+    return normalizeWishlistFundraising(this.state.wishlistFundraising);
+  }
+
+  async adminSaveWishlistFundraising(
+    input: WishlistFundraisingInput,
+  ): Promise<WishlistFundraising> {
+    const before = normalizeWishlistFundraising(this.state.wishlistFundraising);
+    // Throws on the first bad value, before anything is changed.
+    const after = applyFundraisingInput(before, input, this.now());
+    this.state.wishlistFundraising = after;
+    this.pushAudit({
+      action: "wishlist_fundraising_changed",
+      actorId: this.currentUserId ?? null,
+      entityType: "WishlistFundraising",
+      entityId: "default",
+      metadata: {
+        goalCents: after.goalCents,
+        offlineCents: after.offlineCents,
+        donationUrl: after.donationUrl,
+      },
+    });
+    return { ...after };
   }
 
   async reportWishlistPurchase(

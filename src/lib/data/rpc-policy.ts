@@ -188,6 +188,8 @@ export const RPC_RULES = {
   adminDeleteProject: { access: "staff", arg: -1 },
   adminSaveWishlistItem: { access: "staff", arg: -1 },
   adminDeleteWishlistItem: { access: "staff", arg: -1 },
+  adminGetWishlistFundraising: { access: "staff", arg: -1 },
+  adminSaveWishlistFundraising: { access: "staff", arg: -1 },
   getRateCard: { access: "public", arg: -1 },
   adminSaveRateCard: { access: "staff", arg: -1 },
   getOpeningHours: { access: "public", arg: -1 },

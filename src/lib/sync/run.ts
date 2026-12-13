@@ -4,6 +4,10 @@ import type { ZeffyCampaign } from "@/lib/zeffy/types";
 import type { ClassSource } from "@/lib/data/types";
 import { saveClassDescriptions } from "@/lib/sync/class-descriptions";
 import {
+  syncWishlistDonations,
+  type WishlistDonationSyncResult,
+} from "@/lib/sync/wishlist-donations";
+import {
   campaignInWindow,
   isClassCampaign,
   planClassSync,
@@ -25,6 +29,8 @@ export interface ClassSyncCounts {
   cancelled: number;
   pulled: number;
   calendar: { created: number; updated: number; deleted: number; errors: string[] };
+  /** The wishlist donation meter's count from Zeffy. */
+  donations?: WishlistDonationSyncResult | { status: "error"; message: string };
   lastSyncedAt: string | null;
 }
 
@@ -325,9 +331,20 @@ export async function lastClassSyncAt(): Promise<string | null> {
 export async function runClassSync(now = new Date()): Promise<ClassSyncCounts> {
   const classes = await syncClassesFromZeffy(now);
   const calendar = await pushGoogle(now);
+  // A failed count must not fail the class sync.
+  let donations: ClassSyncCounts["donations"];
+  try {
+    donations = await syncWishlistDonations(now);
+  } catch (err) {
+    donations = {
+      status: "error",
+      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+    };
+  }
   return {
     ...classes,
     calendar,
+    donations,
     lastSyncedAt: now.toISOString(),
   };
 }

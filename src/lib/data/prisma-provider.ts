@@ -4,6 +4,7 @@ import { loadFixtures } from "./load-fixtures";
 import { DEFAULT_SITE_INFO } from "./site-info";
 import { normalizeOpeningHours } from "../opening-hours";
 import { normalizeRateCard } from "../rate-card";
+import { normalizeWishlistFundraising } from "./fundraising";
 import {
   CODE_ALREADY_USED,
   CODE_NOT_VALID,
@@ -1134,6 +1135,9 @@ export async function loadBundleFromPrisma(): Promise<MockFixtureBundle> {
     ),
     wishlistZones: siteRecords.list("wishlistZones"),
     wishlistItems: siteRecords.list("wishlistItems"),
+    wishlistFundraising: normalizeWishlistFundraising(
+      siteRecords.single("wishlistFundraising"),
+    ),
     wishlistPurchaseReports: siteRecords.list("wishlistPurchaseReports"),
   };
 }

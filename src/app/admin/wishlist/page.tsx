@@ -3,17 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { WishlistFundraisingForm } from "@/components/admin/wishlist-fundraising-form";
 import { WishlistItemEditor } from "@/components/admin/wishlist-item-editor";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
 import { Button } from "@/components/ui/button";
-import { formatWishlistPrice } from "@/lib/data/wishlist";
 import { formatDateTime } from "@/lib/format";
-import type {
-  WishlistCatalog,
-  WishlistItemView,
-  WishlistPurchaseReportView,
-} from "@/lib/data";
+import type { WishlistCatalog, WishlistPurchaseReportView } from "@/lib/data";
 
 export default function AdminWishlistPage() {
   const { provider, currentUser, revision, bump } = useData();
@@ -34,25 +30,6 @@ export default function AdminWishlistPage() {
     () => reports.filter((r) => r.status === "pending"),
     [reports],
   );
-  const needed = useMemo(
-    () =>
-      (catalog?.items ?? [])
-        .filter((i) => i.status === "needed")
-        .sort((a, b) => a.sortOrder - b.sortOrder),
-    [catalog],
-  );
-  const fulfilled = useMemo(
-    () =>
-      (catalog?.items ?? [])
-        .filter((i) => i.status === "fulfilled")
-        .sort((a, b) => {
-          const aAt = a.fulfilledAt ? new Date(a.fulfilledAt).getTime() : 0;
-          const bAt = b.fulfilledAt ? new Date(b.fulfilledAt).getTime() : 0;
-          return bAt - aAt;
-        }),
-    [catalog],
-  );
-
   async function run(label: string, fn: () => Promise<unknown>) {
     if (!currentUser) return;
     setPendingId(label);
@@ -72,15 +49,16 @@ export default function AdminWishlistPage() {
   return (
     <AdminShell
       title="Wishlist"
-      description="Confirm purchases so they leave the public ask list. Guest “I bought this” reports stay pending until you say they landed."
+      description="Every item in one list: add, edit, mark purchased or remove. Guest “I bought this” reports wait at the top until you say they landed."
     >
       <p className="mb-8 text-sm text-secondary">
         Public page:{" "}
         <Link href="/wishlist" className="text-primary-text underline">
           /wishlist
         </Link>
-        . This app does not take card charges. External store links stay on the
-        item until staff (or a matching Zeffy payment) mark it purchased.
+        . This site never takes card payments itself: money goes through the
+        Zeffy donation form, and store links stay on an item until it is
+        marked purchased.
       </p>
 
       {error ? (
@@ -162,85 +140,12 @@ export default function AdminWishlistPage() {
         )}
       </section>
 
-      <section className="mt-14">
-        <p className="eyebrow">Still needed</p>
-        <h2 className="mt-2 font-display text-xl font-semibold text-brown">
-          Mark purchased
-        </h2>
-        <p className="mt-2 max-w-2xl text-sm text-secondary">
-          Use this when someone bought it in the shop or emailed you, without
-          filing a report. Confirmed items leave the public list.
-        </p>
-        <ul className="mt-6 divide-y divide-border border-y border-border">
-          {needed.map((item) => (
-            <NeededRow
-              key={item.id}
-              item={item}
-              disabled={pendingId !== null}
-              onMark={() =>
-                void run(`mark-${item.id}`, () =>
-                  provider.adminMarkWishlistPurchased(item.id, currentUser!.id),
-                )
-              }
-            />
-          ))}
-        </ul>
-      </section>
-
-      <section className="mt-14">
-        <p className="eyebrow">History</p>
-        <h2 className="mt-2 font-display text-xl font-semibold text-brown">
-          Fulfilled
-        </h2>
-        {fulfilled.length === 0 ? (
-          <p className="mt-4 text-secondary">Nothing marked purchased yet.</p>
-        ) : (
-          <ul className="mt-6 space-y-3">
-            {fulfilled.map((item) => (
-              <li key={item.id} className="text-sm text-secondary">
-                <span className="font-display font-medium text-brown">
-                  {item.name}
-                </span>
-                {item.fulfilledAt
-                  ? ` · ${formatDateTime(item.fulfilledAt)}`
-                  : ""}
-                {item.fulfilledBy ? ` · ${item.fulfilledBy}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {catalog ? (
+        <WishlistFundraisingForm view={catalog.fundraising} />
+      ) : null}
       {catalog ? (
         <WishlistItemEditor zones={catalog.zones} items={catalog.items} />
       ) : null}
     </AdminShell>
-  );
-}
-
-function NeededRow({
-  item,
-  disabled,
-  onMark,
-}: {
-  item: WishlistItemView;
-  disabled: boolean;
-  onMark: () => void;
-}) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-4">
-      <div className="min-w-0">
-        <p className="font-display font-semibold text-brown">{item.name}</p>
-        <p className="mt-1 text-sm text-secondary">
-          {item.zoneName} · {item.model} ·{" "}
-          {formatWishlistPrice(item.priceCents, item.estimated)}
-          {item.pendingReportCount > 0
-            ? ` · ${item.pendingReportCount} report${item.pendingReportCount === 1 ? "" : "s"} pending`
-            : ""}
-        </p>
-      </div>
-      <Button size="sm" variant="outline" disabled={disabled} onClick={onMark}>
-        Mark purchased
-      </Button>
-    </li>
   );
 }

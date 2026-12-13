@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { DonationThermometer } from "@/components/donation-thermometer";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
@@ -136,7 +137,7 @@ export default function WishlistPage() {
   }
 
   const contact = settings?.contactEmail ?? "discovermakers@gmail.com";
-  const donateUrl = settings?.donationUrl ?? settings?.paymentUrl ?? null;
+  const donateUrl = catalog?.fundraising.donateUrl ?? null;
 
   return (
     <PageShell>
@@ -196,6 +197,10 @@ export default function WishlistPage() {
       ) : (
         <p className="mt-8 text-secondary">Loading the list…</p>
       )}
+
+      {catalog ? (
+        <DonationThermometer fundraising={catalog.fundraising} contactEmail={contact} />
+      ) : null}
 
       <section className="mt-12" aria-labelledby="give-h">
         <p className="eyebrow">How to give an item</p>

@@ -34,6 +34,17 @@ export {
   wishlistStats,
 } from "./wishlist";
 export type { WishlistPriceBandId, WishlistStats } from "./wishlist";
+export {
+  DEFAULT_WISHLIST_FUNDRAISING,
+  coreBuildCents,
+  fundraisingView,
+  normalizeWishlistFundraising,
+} from "./fundraising";
+export type {
+  WishlistFundraising,
+  WishlistFundraisingInput,
+  WishlistFundraisingView,
+} from "./fundraising";
 export { createMockDataProvider, MockDataProvider } from "./mock-provider";
 export { createPrismaDataProvider } from "./prisma-provider";
 export { loadFixtures, cloneFixtures } from "./load-fixtures";
