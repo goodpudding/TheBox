@@ -129,6 +129,59 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
     html: "<p>Raise your hand for ideas the community wants. When enough people sign up, staff schedule the class and the interest list gets first dibs.</p>",
   },
 
+  {
+    slug: "events-sale-banner",
+    title: "Events page: sale banner (shows until the end of Jan 16)",
+    html: "<p>Tools, office furniture, electronics, building supplies and makerspace items, priced to clear. Help us raise $2,000 for programs, support and connection.</p>",
+  },
+
+  // Sale
+  {
+    slug: "sale-title",
+    title: "Sale page: heading (also the Events banner heading)",
+    html: "<p>New Year Fundraising &amp; Clearance Sale</p>",
+  },
+  {
+    slug: "sale-date",
+    title: "Sale page: date and time above the heading",
+    html: "<p>Sat, Jan 16 · 10 AM – 4 PM</p>",
+  },
+  {
+    slug: "sale-hero",
+    title: "Sale page: line under the heading",
+    html: "<p>Unique items, priced to clear. Every purchase helps us raise $2,000 for programs, support and connection at the makerspace.</p>",
+  },
+  {
+    slug: "sale-when",
+    title: "Sale page: when",
+    html: "<p><strong>Saturday, January 16</strong></p><p>10 AM to 4 PM</p>",
+  },
+  {
+    slug: "sale-where",
+    title: "Sale page: where",
+    html: "<p><strong>611 SW 152nd St, Burien</strong></p><p>Lower level, entrance off SW 153rd</p>",
+  },
+  {
+    slug: "sale-paying",
+    title: "Sale page: how to pay",
+    html: "<p>Cards are accepted. If you pay cash, please bring exact change, or donate the change to the makerspace.</p>",
+  },
+  {
+    slug: "sale-items",
+    title: "Sale page: what's for sale",
+    html: "<ul><li>Tools</li><li>Office furniture</li><li>Electronics</li><li>Building supplies</li><li>Makerspace items</li></ul>",
+  },
+  {
+    slug: "sale-volunteer",
+    title: "Sale page: volunteers needed, with shifts",
+    html: "<p>We need hands for inventory, labels, pricing and display before the sale, and help on sale day to set up, sell and clean up. Volunteers get first dibs on sale items. Pick any or all of these shifts:</p><ul><li><strong>Sat, Jan 9</strong>, 10 AM – 4 PM. The space is closed to members and the public that day for prep.</li><li><strong>Wed, Jan 13</strong>, 5 – 7:30 PM</li><li><strong>Thu, Jan 14</strong>, 5 – 7:30 PM</li><li><strong>Fri, Jan 15</strong>, 5 – 7:30 PM</li><li><strong>Sat, Jan 16</strong>, sale day: set up, sell and clean up</li></ul>",
+  },
+  {
+    slug: "sale-contact",
+    title: "Sale page: questions and contact",
+    html: "<p>Questions? Email <a href=\"mailto:discovermakers@gmail.com\">discovermakers@gmail.com</a> or call (206) 473-0424.</p>",
+  },
+
   // Bounties, volunteer, equipment
   {
     slug: "bounties-hero",

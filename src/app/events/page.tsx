@@ -6,12 +6,20 @@ import { EventsCalendar } from "@/components/events-calendar";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
-import { TextBlock } from "@/components/text-block";
+import { TextBlock, useTextBlockText } from "@/components/text-block";
 import { Button } from "@/components/ui/button";
 import type { ClassInterestBoardView } from "@/lib/data";
 
+// Show the sale banner until the end of sale day (Jan 16, Pacific time).
+const SALE_BANNER_ENDS = new Date("2027-01-17T00:00:00-08:00");
+
 export default function EventsPage() {
   const { provider, currentUser, revision } = useData();
+  const [showSale] = useState(
+    () => Date.now() < SALE_BANNER_ENDS.getTime(),
+  );
+  const saleTitle = useTextBlockText("sale-title");
+  const saleDate = useTextBlockText("sale-date");
   const [interestBoards, setInterestBoards] = useState<
     ClassInterestBoardView[]
   >([]);
@@ -41,6 +49,27 @@ export default function EventsPage() {
         </Link>
         .
       </p>
+
+      {showSale ? (
+        <section className="mt-10 rounded-[1.75rem] border border-accent/40 bg-accent/10 px-5 py-6 sm:px-7">
+          <p className="eyebrow">{saleDate}</p>
+          <h2 className="mt-2 font-display text-xl font-semibold text-brown">
+            {saleTitle}
+          </h2>
+          <TextBlock
+            slug="events-sale-banner"
+            className="mt-3 max-w-2xl text-sm text-secondary leading-relaxed"
+          />
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild>
+              <Link href="/sale">See sale details</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/sale#volunteer">Volunteer to help</Link>
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-10 rounded-[1.75rem] border border-primary/30 bg-primary/10 px-5 py-6 sm:px-7">
         <p className="eyebrow">Want a class that isn’t scheduled yet?</p>
