@@ -132,14 +132,14 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
   {
     slug: "events-sale-banner",
     title: "Events page: sale banner (shows until the end of Jan 16)",
-    html: "<p>Tools, office furniture, electronics, building supplies and makerspace items, priced to clear. Help us raise $2,000 for programs, support and connection.</p>",
+    html: "<p>Tools, office furniture, electronics, building supplies and makerspace items, priced to clear. Help us raise $5,000 for program costs, which helps create programs and provide resources and tools that support the community.</p>",
   },
 
   // Sale
   {
     slug: "sale-title",
     title: "Sale page: heading (also the Events banner heading)",
-    html: "<p>New Year Fundraising &amp; Clearance Sale</p>",
+    html: "<p>2027 Discover Burien Makerspace Fundraiser / Clearance Sale</p>",
   },
   {
     slug: "sale-date",
@@ -149,7 +149,7 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
   {
     slug: "sale-hero",
     title: "Sale page: line under the heading",
-    html: "<p>Unique items, priced to clear. Every purchase helps us raise $2,000 for programs, support and connection at the makerspace.</p>",
+    html: "<p>Unique items, priced to clear. Help us raise $5,000 for program costs. It helps create programs and provide resources and tools that support the community.</p>",
   },
   {
     slug: "sale-when",
@@ -174,12 +174,12 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
   {
     slug: "sale-volunteer",
     title: "Sale page: volunteers needed, with shifts",
-    html: "<p>We need hands for inventory, labels, pricing and display before the sale, and help on sale day to set up, sell and clean up. Volunteers get first dibs on sale items. Pick any or all of these shifts:</p><ul><li><strong>Sat, Jan 9</strong>, 10 AM – 4 PM. The space is closed to members and the public that day for prep.</li><li><strong>Wed, Jan 13</strong>, 5 – 7:30 PM</li><li><strong>Thu, Jan 14</strong>, 5 – 7:30 PM</li><li><strong>Fri, Jan 15</strong>, 5 – 7:30 PM</li><li><strong>Sat, Jan 16</strong>, sale day: set up, sell and clean up</li></ul>",
+    html: "<p>We need hands for inventory, labels, pricing and display before the sale, and help on sale day to set up, sell and clean up. Volunteers get first dibs on sale items. Pick any or all of these shifts:</p><ul><li><strong>Sat, Jan 9</strong>, 10 AM – 4 PM. The space is closed to members and the public that day for prep.</li><li><strong>Tue, Jan 12</strong>, 5 – 7:30 PM</li><li><strong>Fri, Jan 15</strong>, 5 – 7:30 PM</li><li><strong>Sat, Jan 16</strong>, sale day: set up, sell and clean up</li></ul><p>To sign up, email Lillie Brinker, our event and volunteer coordinator, at <a href=\"mailto:brinkerlillie@gmail.com\">brinkerlillie@gmail.com</a>.</p>",
   },
   {
     slug: "sale-contact",
     title: "Sale page: questions and contact",
-    html: "<p>Questions? Email <a href=\"mailto:discovermakers@gmail.com\">discovermakers@gmail.com</a> or call (206) 473-0424.</p>",
+    html: "<p>Lillie Brinker is the event and volunteer coordinator: <a href=\"mailto:brinkerlillie@gmail.com\">brinkerlillie@gmail.com</a>. Other questions? Email <a href=\"mailto:discovermakers@gmail.com\">discovermakers@gmail.com</a> or call (206) 473-0424.</p>",
   },
 
   // Bounties, volunteer, equipment
