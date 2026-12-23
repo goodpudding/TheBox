@@ -1,3 +1,4 @@
+import type { CalendarNotice, CalendarNoticeInput } from "@/lib/calendar-notices";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type {
   WishlistFundraising,
@@ -1397,6 +1398,13 @@ export interface DataProvider {
   adminListProjects(): Promise<Project[]>;
   adminSaveProject(input: ProjectInput): Promise<Project>;
   adminDeleteProject(id: string): Promise<void>;
+
+  /** Things on the Events calendar with no sign-up: a board meeting, a closed day. */
+  listCalendarNotices(): Promise<CalendarNotice[]>;
+  /** The same list with the hidden ones. */
+  adminListCalendarNotices(): Promise<CalendarNotice[]>;
+  adminSaveCalendarNotice(input: CalendarNoticeInput): Promise<CalendarNotice>;
+  adminDeleteCalendarNotice(id: string): Promise<void>;
 
   adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem>;
   adminDeleteWishlistItem(id: string): Promise<void>;

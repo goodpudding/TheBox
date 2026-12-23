@@ -18,20 +18,34 @@ import "@schedule-x/theme-default/dist/index.css";
 
 import { useData } from "@/components/providers";
 import { StatusPill } from "@/components/status-pill";
+import {
+  addDays,
+  noticeDayLabel,
+  noticeOccurrences,
+  noticeTimeLabel,
+  shopDay,
+  type CalendarNotice,
+  type NoticeOccurrence,
+} from "@/lib/calendar-notices";
 import { formatDateTime } from "@/lib/format";
-import { upcomingByStart } from "@/lib/time-window";
+import { isStillAhead, upcomingByStart } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
 import { formatMoney, cn } from "@/lib/utils";
 import type { ClassCategory, ClassSessionView } from "@/lib/data";
 
 type LayoutMode = "calendar" | "list";
+type Filter = ClassCategory | "notice" | "all";
 
-const CATEGORIES: { id: ClassCategory | "all"; label: string }[] = [
+/** How far ahead a repeating notice is drawn. */
+const NOTICE_DAYS_AHEAD = 366;
+
+const CATEGORIES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "orientation", label: "Orientation" },
   { id: "workshop", label: "Workshops" },
   { id: "certification_checkoff", label: "Certification" },
   { id: "open_studio", label: "Open studio" },
+  { id: "notice", label: "Notices" },
 ];
 
 const CATEGORY_LABEL: Record<ClassCategory, string> = {
@@ -78,6 +92,25 @@ const CALENDARS = {
       onContainer: "#3a2408",
     },
   },
+  // Not classes: grey, so they do not read as something to book.
+  notice: {
+    colorName: "notice",
+    label: "Notice",
+    lightColors: {
+      main: "#645e5e",
+      container: "#eeedeb",
+      onContainer: "#3f3a3a",
+    },
+  },
+  closed: {
+    colorName: "closed",
+    label: "Space closed",
+    lightColors: {
+      main: "#222222",
+      container: "#4a4444",
+      onContainer: "#ffffff",
+    },
+  },
 } as const;
 
 const TIMEZONE = "America/Los_Angeles";
@@ -121,6 +154,28 @@ function toCalendarEvent(session: ClassSessionView): CalendarEvent {
   };
 }
 
+function noticeTitle(notice: CalendarNotice) {
+  return notice.closed ? `Closed: ${notice.title}` : notice.title;
+}
+
+function noticeKind(notice: CalendarNotice) {
+  return notice.closed ? "Space closed" : "Notice";
+}
+
+function toNoticeEvent(row: NoticeOccurrence): CalendarEvent {
+  const day = Temporal.PlainDate.from(row.date);
+  return {
+    id: row.id,
+    title: noticeTitle(row.notice),
+    start: row.allDay ? day : toZoned(row.startsAt),
+    end: row.allDay ? day : toZoned(row.endsAt),
+    calendarId: row.notice.closed ? "closed" : "notice",
+    // One sentence: the pop-up runs separate lines together.
+    description: row.notice.note || "No sign-up needed.",
+    _options: { additionalClasses: ["calendar-notice"] },
+  };
+}
+
 function sessionPriceLabel(session: ClassSessionView) {
   return session.priceCents === 0 ? "Free" : formatMoney(session.priceCents);
 }
@@ -138,7 +193,8 @@ function sessionSeatsLabel(session: ClassSessionView) {
 export function EventsCalendar() {
   const { provider, currentUser, revision } = useData();
   const [classes, setClasses] = useState<ClassSessionView[] | null>(null);
-  const [category, setCategory] = useState<ClassCategory | "all">("all");
+  const [notices, setNotices] = useState<CalendarNotice[]>([]);
+  const [category, setCategory] = useState<Filter>("all");
   const [layout, setLayout] = useState<LayoutMode>("calendar");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
@@ -184,23 +240,58 @@ export function EventsCalendar() {
     };
   }, [provider, revision]);
 
+  // On its own, so the classes still show if the notices cannot be read.
+  useEffect(() => {
+    let cancelled = false;
+    provider
+      .listCalendarNotices()
+      .then((rows) => {
+        if (!cancelled) setNotices(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [provider, revision]);
+
+  const today = now === null ? null : shopDay(now);
+  const occurrences = useMemo(() => {
+    if (!today || (category !== "all" && category !== "notice")) return [];
+    const first = notices.reduce((min, n) => (n.date < min ? n.date : min), today);
+    return noticeOccurrences(notices, first, addDays(today, NOTICE_DAYS_AHEAD));
+  }, [notices, today, category]);
+
   const filtered = useMemo(() => {
     if (!classes) return [];
     if (category === "all") return classes;
     return classes.filter((c) => c.category === category);
   }, [classes, category]);
 
-  const listSessions = useMemo(
-    () => upcomingByStart(filtered, now),
-    [filtered, now],
+  const listRows = useMemo(
+    () =>
+      [
+        ...upcomingByStart(filtered, now).map((session) => ({
+          at: session.startsAt,
+          session,
+          occurrence: null,
+        })),
+        ...occurrences
+          .filter((row) => isStillAhead(row.endsAt, now))
+          .map((occurrence) => ({ at: occurrence.startsAt, session: null, occurrence })),
+      ].sort((a, b) => a.at.localeCompare(b.at)),
+    [filtered, occurrences, now],
   );
 
   useEffect(() => {
     if (!calendar) return;
-    calendar.events.set(filtered.map(toCalendarEvent));
-  }, [calendar, filtered]);
+    calendar.events.set([
+      ...filtered.map(toCalendarEvent),
+      ...occurrences.map(toNoticeEvent),
+    ]);
+  }, [calendar, filtered, occurrences]);
 
   const selected = classes?.find((c) => c.id === selectedId) ?? null;
+  const selectedNotice = occurrences.find((row) => row.id === selectedId) ?? null;
 
   if (classes === null || !calendar) {
     return <p className="text-secondary">Loading calendar…</p>;
@@ -262,7 +353,30 @@ export function EventsCalendar() {
             <ScheduleXCalendar calendarApp={calendar} />
           </div>
 
-          {selected ? (
+          {selectedNotice ? (
+            <aside className="rounded-2xl border border-dashed border-secondary bg-surface px-5 py-5 sm:px-6">
+              <p className="eyebrow">{noticeKind(selectedNotice.notice)}</p>
+              <h3 className="mt-2 font-display text-2xl font-semibold text-brown">
+                {selectedNotice.notice.title}
+              </h3>
+              <p className="mt-2 text-secondary">
+                {noticeDayLabel(selectedNotice.date)} ·{" "}
+                {noticeTimeLabel(selectedNotice.notice)}
+              </p>
+              {selectedNotice.notice.note ? (
+                <p className="mt-3 whitespace-pre-line text-charcoal">
+                  {selectedNotice.notice.note}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="mt-5 font-display text-sm text-secondary underline"
+              >
+                Clear
+              </button>
+            </aside>
+          ) : selected ? (
             <aside className="rounded-2xl border border-border bg-surface px-5 py-5 sm:px-6">
               <p className="eyebrow">{CATEGORY_LABEL[selected.category]}</p>
               <h3 className="mt-2 font-display text-2xl font-semibold text-brown">
@@ -316,7 +430,7 @@ export function EventsCalendar() {
             </p>
           )}
         </>
-      ) : listSessions.length === 0 ? (
+      ) : listRows.length === 0 ? (
         <p className="text-secondary">
           No upcoming events
           {category !== "all"
@@ -326,7 +440,28 @@ export function EventsCalendar() {
         </p>
       ) : (
         <ul className="divide-y divide-border border-y border-border">
-          {listSessions.map((session) => (
+          {listRows.map(({ session, occurrence }) => occurrence ? (
+            <li key={occurrence.id} className="py-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-semibold text-brown">
+                    {occurrence.notice.title}
+                  </p>
+                  <p className="mt-1 text-sm text-secondary">
+                    {noticeDayLabel(occurrence.date)} · {noticeTimeLabel(occurrence.notice)}
+                  </p>
+                </div>
+                <StatusPill tone={occurrence.notice.closed ? "danger" : "info"}>
+                  {noticeKind(occurrence.notice)}
+                </StatusPill>
+              </div>
+              {occurrence.notice.note ? (
+                <p className="mt-3 whitespace-pre-line text-sm text-charcoal">
+                  {occurrence.notice.note}
+                </p>
+              ) : null}
+            </li>
+          ) : (
             <li key={session.id} className="py-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">

@@ -1,4 +1,5 @@
 import type { WishlistFundraising } from "./fundraising";
+import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type { RateCard } from "@/lib/rate-card";
 
@@ -1075,6 +1076,8 @@ export interface MockFixtureBundle {
   volunteerInterests: VolunteerInterest[];
   people: Person[];
   projects: Project[];
+  /** Things on the Events calendar with no sign-up. See src/lib/calendar-notices.ts. */
+  calendarNotices: CalendarNotice[];
   siteInfo: SiteInfo;
   /** Machine prices. See src/lib/rate-card.ts. */
   rateCard: RateCard;
