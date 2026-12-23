@@ -241,6 +241,11 @@ import {
   openingHoursChanges,
   type OpeningHours,
 } from "../opening-hours";
+import {
+  checkedCalendarNotice,
+  type CalendarNotice,
+  type CalendarNoticeInput,
+} from "../calendar-notices";
 
 const TZ = "America/Los_Angeles";
 
@@ -605,6 +610,7 @@ export class MockDataProvider implements DataProvider {
     this.state.lessonVideos ??= [];
     this.state.videoWatches ??= [];
     this.state.people ??= [];
+    this.state.calendarNotices ??= [];
     this.state.bounties ??= [];
     this.state.creditLedgerEntries ??= [];
     this.state.inventoryAreas ??= [];
@@ -5839,6 +5845,43 @@ export class MockDataProvider implements DataProvider {
 
   async adminDeleteProject(id: string): Promise<void> {
     this.state.projects = this.state.projects.filter((p) => p.id !== id);
+  }
+
+  async listCalendarNotices(): Promise<CalendarNotice[]> {
+    return (await this.adminListCalendarNotices()).filter((n) => n.published);
+  }
+
+  async adminListCalendarNotices(): Promise<CalendarNotice[]> {
+    return [...this.state.calendarNotices].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async adminSaveCalendarNotice(input: CalendarNoticeInput): Promise<CalendarNotice> {
+    const now = this.now();
+    const fields = checkedCalendarNotice(input);
+    const existing = input.id
+      ? this.state.calendarNotices.find((n) => n.id === input.id)
+      : undefined;
+    if (input.id && !existing) throw new Error("That notice is no longer on the calendar.");
+    if (existing) {
+      Object.assign(existing, fields, {
+        published: input.published ?? existing.published,
+        updatedAt: now,
+      });
+      return { ...existing };
+    }
+    const notice: CalendarNotice = {
+      id: this.id("notice"),
+      ...fields,
+      published: input.published ?? true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.calendarNotices.push(notice);
+    return { ...notice };
+  }
+
+  async adminDeleteCalendarNotice(id: string): Promise<void> {
+    this.state.calendarNotices = this.state.calendarNotices.filter((n) => n.id !== id);
   }
 
   async adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem> {

@@ -126,6 +126,10 @@ Then use **Archive CSV-imported sessions** so the public classes page only shows
 
 `SYNC_SECRET` lets a caller `POST /api/sync/zeffy` without a staff session. The cron calls the sync directly and does not need it.
 
+### Notices
+
+Things in the space that nobody signs up for (a board meeting, a day closed for setup) are kept under Admin → Notices, not in Zeffy. They show on the Events calendar with no Register button, and can repeat weekly or on the same weekday each month. They are `calendarNotices` rows in `SiteRecord`; the rules are in `src/lib/calendar-notices.ts`. They are not pushed to Google Calendar, and marking a day closed does not stop machine reservations.
+
 ## Prisma (SQLite)
 
 ```bash

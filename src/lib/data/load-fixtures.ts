@@ -1,5 +1,6 @@
 import type { MockFixtureBundle } from "./types";
 import { billingFor, inferCreditGrantCents } from "../credits";
+import { FIRST_CALENDAR_NOTICES } from "../calendar-notices";
 import { DEFAULT_OPENING_HOURS } from "../opening-hours";
 import { DEFAULT_RATE_CARD } from "../rate-card";
 import { DEFAULT_PROJECTS, DEFAULT_SITE_INFO } from "./site-info";
@@ -281,6 +282,7 @@ export function loadFixtures(): MockFixtureBundle {
       volunteerInterests as MockFixtureBundle["volunteerInterests"],
     people: people as MockFixtureBundle["people"],
     projects: DEFAULT_PROJECTS.map((p) => ({ ...p })),
+    calendarNotices: FIRST_CALENDAR_NOTICES.map((n) => ({ ...n })),
     siteInfo: { ...DEFAULT_SITE_INFO },
     rateCard: { ...DEFAULT_RATE_CARD },
     openingHours: DEFAULT_OPENING_HOURS.map((day) => (day ? { ...day } : null)),

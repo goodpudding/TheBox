@@ -271,6 +271,12 @@ button,
   }
 }
 
+/* Notices (board meeting, closed day) are not classes: a dashed edge as well as
+   their own colors, so they do not look like something to book. */
+.sx-calendar .calendar-notice {
+  border: 1px dashed #645e5e;
+}
+
 /* Printing a page of gift codes (Admin → Codes): the sheet only, without the
    site header, footer, menus or the buttons that opened it. */
 @media print {
