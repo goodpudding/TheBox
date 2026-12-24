@@ -1,6 +1,7 @@
 import type { MockFixtureBundle } from "./types";
 import { billingFor, inferCreditGrantCents } from "../credits";
 import { FIRST_CALENDAR_NOTICES } from "../calendar-notices";
+import { FIRST_HOME_PROMOTIONS } from "@/lib/home-promotions";
 import { DEFAULT_OPENING_HOURS } from "../opening-hours";
 import { normalizeZeffyClassNumbers } from "../zeffy-class-numbers";
 import { DEFAULT_RATE_CARD } from "../rate-card";
@@ -284,6 +285,7 @@ export function loadFixtures(): MockFixtureBundle {
     people: people as MockFixtureBundle["people"],
     projects: DEFAULT_PROJECTS.map((p) => ({ ...p })),
     calendarNotices: FIRST_CALENDAR_NOTICES.map((n) => ({ ...n })),
+    homePromotions: FIRST_HOME_PROMOTIONS.map((p) => ({ ...p, classKeys: [...p.classKeys] })),
     siteInfo: { ...DEFAULT_SITE_INFO },
     rateCard: { ...DEFAULT_RATE_CARD },
     openingHours: DEFAULT_OPENING_HOURS.map((day) => (day ? { ...day } : null)),

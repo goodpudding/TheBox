@@ -139,6 +139,12 @@ The hourly sync counts sign-ups from Zeffy's sales and keeps them in one `SiteRe
 
 Things in the space that nobody signs up for (a board meeting, a day closed for setup) are kept under Admin → Calendar events (`/admin/notices`), not in Zeffy. Staff can add, edit and delete them there, or from the buttons they see on the Events calendar. They show on the Events calendar with no Register button, and can repeat weekly or on the same weekday each month, with single dates skipped. They are `calendarNotices` rows in `SiteRecord`; the rules are in `src/lib/calendar-notices.ts`. They are not pushed to Google Calendar, and marking a day closed does not stop machine reservations.
 
+### Home page promotions
+
+Visitors land on `/`: featured cards, then the next six classes with a sign-up button, then a link to `/events`. Signed-in members go on to their dashboard. The cards are kept under Admin → Promotions (`/admin/promotions`), where staff add, edit, reorder, hide and delete them. The first four that are up show.
+
+A card points at one or more classes, a calendar event, or any page. A class card stores only the class's Zeffy address and reads the dates, price, places and link from the synced class, so it comes down by itself when every date is over, full, closed or cancelled. First and last days are optional. They are `homePromotions` rows in `SiteRecord`; the rules are in `src/lib/home-promotions.ts`.
+
 ## Prisma (SQLite)
 
 ```bash

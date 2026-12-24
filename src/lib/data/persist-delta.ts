@@ -107,6 +107,7 @@ export const RECORD_KEYS = [
   "toolChampionTerms",
   "projects",
   "calendarNotices",
+  "homePromotions",
 ] as const;
 
 export type RecordKey = (typeof RECORD_KEYS)[number];

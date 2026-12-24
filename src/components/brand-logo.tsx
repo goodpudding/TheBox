@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export function BrandMark({
-  href = "/join",
+  href = "/",
   className,
   compact = false,
 }: {

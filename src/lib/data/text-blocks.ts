@@ -119,9 +119,14 @@ export const TEXT_BLOCKS: readonly TextBlock[] = [
     html: "<p>A public shop in downtown Burien, run by Discover Burien — from a Farmers Market problem to memberships, certs, and classes in this portal.</p>",
   },
   {
+    slug: "home-intro",
+    title: "Home page: line under the heading",
+    html: "<p>Hands-on classes and events in downtown Burien. Pick one and sign up.</p>",
+  },
+  {
     slug: "events-hero",
     title: "Events page: line under the heading",
-    html: "<p>Classes, workshops, orientation, and open studio. Toggle calendar or list view, filter by type, and register when a checkout link is available.</p>",
+    html: "<p>Classes, workshops, orientation, and open studio. Pick one and sign up, or switch between the list and the calendar.</p>",
   },
   {
     slug: "events-interest",
