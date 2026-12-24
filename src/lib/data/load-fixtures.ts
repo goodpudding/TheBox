@@ -144,6 +144,7 @@ function withDisplayLiveOverlays(
     updatedAt: isoOffset(-hour),
   };
 
+  void liveClassToday;
   const liveCheckoff = {
     id: "class-live-checkoff-laser",
     title: "Laser Cutter Checkoff",
@@ -164,6 +165,7 @@ function withDisplayLiveOverlays(
     updatedAt: isoOffset(-hour),
   };
 
+  void liveCheckoff;
   const liveWorkshop = {
     id: "class-live-workshop-3d",
     title: "Intro to 3D Printing",
@@ -184,6 +186,7 @@ function withDisplayLiveOverlays(
     updatedAt: isoOffset(-hour),
   };
 
+  void liveWorkshop;
   return {
     ...bundle,
     usageSessions: [...bundle.usageSessions, ...liveUsage],
@@ -191,9 +194,6 @@ function withDisplayLiveOverlays(
     reservations: [...bundle.reservations, liveRes],
     classSessions: [
       ...bundle.classSessions,
-      liveClassToday,
-      liveCheckoff,
-      liveWorkshop,
     ],
   };
 }

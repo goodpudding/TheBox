@@ -2,7 +2,7 @@ import { format, parseISO } from "date-fns";
 
 export function formatDateTime(iso: string): string {
   try {
-    return format(parseISO(iso), "MMM d, yyyy · h:mm a");
+    return new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   } catch {
     return iso;
   }
