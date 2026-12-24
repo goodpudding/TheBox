@@ -293,7 +293,17 @@ export function loadFixtures(): MockFixtureBundle {
     wishlistPurchaseReports:
       wishlistPurchaseReports as MockFixtureBundle["wishlistPurchaseReports"],
     wishlistFundraising: { ...DEFAULT_WISHLIST_FUNDRAISING },
-    zeffyClassNumbers: normalizeZeffyClassNumbers(null),
+    zeffyClassNumbers: normalizeZeffyClassNumbers({
+      checkedAt: "2026-12-24T00:00:00.000Z",
+      dates: {
+        "tea:a": { signedUp: 2, size: 6, salesClosed: false, price: "$25, members $20" },
+        "neon:a": { signedUp: 3, size: null, salesClosed: false, price: "$80" },
+        "neon:b": { signedUp: 0, size: null, salesClosed: false, price: "$80" },
+        "laser:a": { signedUp: 4, size: 4, salesClosed: false, price: "$50, members $40" },
+        "cnc:a": { signedUp: 1, size: 4, salesClosed: false, price: "$50, members $40" },
+        "sail:a": { signedUp: 5, size: 6, salesClosed: true, price: "$35, members $30" },
+      },
+    }),
     contentPages: contentPages as MockFixtureBundle["contentPages"],
     waiverSignatures:
       waiverSignatures as MockFixtureBundle["waiverSignatures"],
