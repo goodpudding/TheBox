@@ -190,6 +190,9 @@ export default function AdminClassesPage() {
                   <span>{session.priceText}</span>
                   <span>
                     {seatsText(session)}
+                    {session.source === "zeffy" && session.size === null
+                      ? " · class size not set"
+                      : ""}
                     {session.salesClosed ? " · sales closed on Zeffy" : ""}
                     {session.waitlistCount > 0
                       ? ` · ${session.waitlistCount} waitlist`
