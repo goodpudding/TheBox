@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyZeffyPaymentToStore,
+  classForPayment,
   syncClassUrlsFromCampaigns,
   type ZeffyBookingStore,
 } from "./apply-payment";
@@ -78,8 +79,8 @@ function makeStore(seed?: {
     findBookingByPaymentId(paymentId) {
       return bookings.find((b) => b.zeffyPaymentId === paymentId) ?? null;
     },
-    findClassByCampaignId(campaignId) {
-      return classes.find((c) => c.zeffyCampaignId === campaignId) ?? null;
+    findClassForPayment(p) {
+      return classForPayment(classes, p);
     },
     findUserByEmail(email) {
       return users.find((u) => u.email.toLowerCase() === email) ?? null;
@@ -206,6 +207,22 @@ describe("applyZeffyPaymentToStore", () => {
       detail: "ticketing",
     });
     expect(store.bookings).toHaveLength(0);
+  });
+});
+
+describe("classForPayment", () => {
+  const dates = [
+    { id: "a", zeffyCampaignId: "camp-1", zeffyOccurrenceId: "d1" },
+    { id: "b", zeffyCampaignId: "camp-1", zeffyOccurrenceId: "d2" },
+  ];
+  it("books the date that was bought, not the first one", () => {
+    expect(classForPayment(dates, payment({ occurrence_id: "d2" }))?.id).toBe("b");
+  });
+  it("books none of them when the date is not one the site knows", () => {
+    expect(classForPayment(dates, payment({ occurrence_id: "d9" }))).toBeNull();
+  });
+  it("needs no date for an event with one", () => {
+    expect(classForPayment([dates[0]], payment())?.id).toBe("a");
   });
 });
 

@@ -54,6 +54,7 @@ export interface ZeffyPayment {
   description?: string | null;
   recurring?: ZeffyRecurring | null;
   contact?: string | null;
+  refund_status?: "none" | "partial" | "full";
 }
 
 export interface ZeffyRate {
@@ -66,6 +67,7 @@ export interface ZeffyRate {
   is_pay_what_you_can?: boolean;
   is_add_on?: boolean;
   parent_rate_id?: string | null;
+  /** The limit on this kind of ticket. A limit on the whole event is not shared. */
   seats?: number | null;
   maximum_to_buy?: number | null;
 }

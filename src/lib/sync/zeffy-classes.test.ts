@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ZeffyCampaign } from "@/lib/zeffy/types";
 import {
-  capacityFromRates,
   lowestPriceCents,
   planClassSync,
   type ClassSyncRow,
@@ -51,7 +50,7 @@ function row(partial: Partial<ClassSyncRow> & Pick<ClassSyncRow, "id">): ClassSy
 }
 
 describe("planClassSync", () => {
-  it("derives price and capacity from rates", () => {
+  it("derives the price from rates", () => {
     expect(
       lowestPriceCents([
         { id: "a", title: "Free", amount: 0, currency: "usd" },
@@ -59,16 +58,6 @@ describe("planClassSync", () => {
         { id: "c", title: "Higher", amount: 5000, currency: "usd", is_add_on: true },
       ]),
     ).toBe(3500);
-    expect(
-      capacityFromRates(
-        [
-          { id: "a", title: "A", amount: 0, currency: "usd", seats: 4 },
-          { id: "b", title: "B", amount: 100, currency: "usd", seats: 6 },
-        ],
-        8,
-      ),
-    ).toBe(10);
-    expect(capacityFromRates([], 8)).toBe(8);
   });
 
   it("creates one row for a single date, two for occurrences, and a free class", () => {
@@ -380,3 +369,107 @@ describe("event descriptions from Zeffy", () => {
   });
 });
 
+
+describe("what the site shows for a Zeffy class", () => {
+  const single = NOW.getTime() / 1000 + DAY;
+  const dates = [
+    { id: "d1", start: single, end: single + 3600, is_archived: false },
+    { id: "d2", start: single + DAY, end: single + DAY + 3600, is_archived: false },
+  ];
+  const plan = (over: Partial<Parameters<typeof planClassSync>[0]>) =>
+    planClassSync({
+      now: NOW,
+      defaultInstructorId: "u-admin",
+      defaultCapacity: 8,
+      existing: [],
+      campaigns: [],
+      ...over,
+    });
+
+  it("never passes the stand-in off as a class size", () => {
+    const result = plan({ campaigns: [campaign({ id: "neon", title: "Neon" })] });
+    expect(result.upserts[0].fields.capacity).toBe(8);
+    expect(Object.values(result.numbers)[0]).toMatchObject({ size: null, signedUp: null });
+  });
+
+  it("keeps the count, size and price of each date", () => {
+    const result = plan({
+      campaigns: [
+        campaign({
+          id: "neon",
+          title: "Neon",
+          description: "Class size: 6",
+          occurrences: dates,
+          rates: [
+            { id: "n", title: "Non-member", amount: 2500, currency: "usd" },
+            { id: "m", title: "Member", amount: 2000, currency: "usd" },
+          ],
+        }),
+      ],
+      signups: { "neon:d1": 3, "neon:d2": 0 },
+    });
+    expect(result.numbers["neon:d1"]).toEqual({
+      signedUp: 3,
+      size: 6,
+      salesClosed: false,
+      price: "$25, members $20",
+    });
+    expect(result.numbers["neon:d2"].signedUp).toBe(0);
+    expect(result.upserts.map((u) => u.fields.capacity)).toEqual([6, 6]);
+  });
+
+  it("gives a new date the size staff typed for the event", () => {
+    const result = plan({
+      campaigns: [campaign({ id: "neon", title: "Neon", occurrences: dates })],
+      existing: [
+        row({
+          id: "c1",
+          zeffyCampaignId: "neon",
+          zeffyOccurrenceId: "d1",
+          capacity: 4,
+          staffEditedFields: ["capacity"],
+        }),
+      ],
+    });
+    expect(result.numbers["neon:d2"].size).toBe(4);
+  });
+
+  describe("when Zeffy sales are closed", () => {
+    const open = campaign({ id: "open", title: "Open class" });
+    const closed = campaign({
+      id: "make",
+      title: "Make Day",
+      status: "closed",
+      occurrences: [dates[0]],
+    });
+    const existing = [
+      row({ id: "c1", zeffyCampaignId: "make", zeffyOccurrenceId: "d1" }),
+    ];
+    const cancelledAt = (over: Partial<Parameters<typeof planClassSync>[0]>) =>
+      plan({ campaigns: [open, closed], existing, ...over }).upserts.find(
+        (u) => u.fields.zeffyCampaignId === "make",
+      )?.fields.cancelledAt ?? null;
+
+    it("takes the class off when nobody signed up", () => {
+      expect(cancelledAt({ signups: { "make:d1": 0 } })).not.toBeNull();
+    });
+    it("keeps it when somebody signed up, or when that is not known", () => {
+      expect(cancelledAt({ signups: { "make:d1": 2 } })).toBeNull();
+      expect(cancelledAt({ signups: { "make:d1": null } })).toBeNull();
+      expect(cancelledAt({})).toBeNull();
+    });
+    it("keeps it when somebody booked on the site", () => {
+      expect(
+        cancelledAt({ signups: { "make:d1": 0 }, bookedIds: new Set(["c1"]) }),
+      ).toBeNull();
+    });
+    it("changes nothing when no event reads as active, since the word may have changed", () => {
+      expect(
+        cancelledAt({
+          campaigns: [{ ...open, status: "live" }, { ...closed, status: "live" }],
+          signups: { "make:d1": 0 },
+        }),
+      ).toBeNull();
+    });
+  });
+});

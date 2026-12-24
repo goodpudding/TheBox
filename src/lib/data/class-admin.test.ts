@@ -176,7 +176,7 @@ describe("the staff list of classes", () => {
     expect(ids.indexOf(draft.id)).toBeLessThan(ids.indexOf(gone.id));
     expect(ids.indexOf(gone.id)).toBeLessThan(ids.indexOf(later.id));
     expect(ids.indexOf(later.id)).toBeLessThan(ids.indexOf(past.id));
-    expect(all.find((c) => c.id === soon.id)?.bookedCount).toBe(0);
+    expect(all.find((c) => c.id === soon.id)?.signedUp).toBe(0);
 
     const publicIds = (await admin.listClasses()).map((c) => c.id);
     expect(publicIds).not.toContain(draft.id);

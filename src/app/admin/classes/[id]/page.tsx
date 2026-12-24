@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { formatDateTime } from "@/lib/format";
 import { ClassForm } from "@/app/admin/classes/class-form";
+import { seatsText } from "@/lib/zeffy-class-numbers";
 import type {
   BookingRosterRow,
   Certification,
@@ -213,8 +214,11 @@ export default function AdminClassDetailPage() {
         ) : confirmingCancel ? (
           <div className="mt-3 space-y-3 rounded-2xl border border-accent/40 bg-accent/15 px-4 py-4 text-sm text-brown">
             <p>
+              {session.source === "zeffy" && session.signedUp !== 0
+                ? `${seatsText(session)}. `
+                : ""}
               {holdingSeat === 0
-                ? "Nobody is booked."
+                ? "Nobody is booked on this site."
                 : `${holdingSeat} ${holdingSeat === 1 ? "person is" : "people are"} booked`}
               {holdingSeat > 0 && waitlisted > 0
                 ? ` and ${waitlisted} on the waitlist.`

@@ -157,6 +157,7 @@ import {
   type WishlistFundraising,
   type WishlistFundraisingInput,
 } from "./fundraising";
+import { classSeats, normalizeZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
 import { kioskPinPolicyError } from "@/lib/workstation/pin-policy";
 import type {
   AccessLog,
@@ -624,6 +625,9 @@ export class MockDataProvider implements DataProvider {
     this.state.wishlistFundraising = normalizeWishlistFundraising(
       this.state.wishlistFundraising,
     );
+    this.state.zeffyClassNumbers = normalizeZeffyClassNumbers(
+      this.state.zeffyClassNumbers,
+    );
     this.currentUserId =
       initialUserId === undefined ? "u-maya" : initialUserId;
   }
@@ -851,9 +855,6 @@ export class MockDataProvider implements DataProvider {
     const relevant = this.state.bookings.filter(
       (b) => b.classSessionId === session.id,
     );
-    const bookedCount = relevant.filter((b) =>
-      SEAT_STATUSES.includes(b.status),
-    ).length;
     const waitlistCount = relevant.filter((b) => b.status === "waitlisted")
       .length;
     const currentUserBooking =
@@ -871,11 +872,16 @@ export class MockDataProvider implements DataProvider {
         id: instructor?.id ?? session.instructorId,
         displayName: instructor?.displayName ?? "Unknown",
       },
-      bookedCount,
+      ...classSeats(session, relevant, this.state.zeffyClassNumbers),
       waitlistCount,
-      spotsRemaining: Math.max(0, session.capacity - bookedCount),
       currentUserBooking,
     };
+  }
+
+  /** No room left, as far as is known. Zeffy keeps its own limit at checkout. */
+  private classIsFull(session: ClassSession): boolean {
+    const bookings = this.state.bookings.filter((b) => b.classSessionId === session.id);
+    return classSeats(session, bookings, this.state.zeffyClassNumbers).spotsRemaining === 0;
   }
 
   private lessonsForModule(moduleId: string): Lesson[] {
@@ -1811,17 +1817,12 @@ export class MockDataProvider implements DataProvider {
       }
     }
 
-    const seats = this.state.bookings.filter(
-      (b) =>
-        b.classSessionId === classSessionId &&
-        SEAT_STATUSES.includes(b.status),
-    );
     const now = this.now();
     let status: BookingStatus;
     let waitlistPosition: number | null = null;
     let paymentHoldExpiresAt: string | null = null;
 
-    if (seats.length >= session.capacity) {
+    if (this.classIsFull(session)) {
       status = "waitlisted";
       const waitlisted = this.state.bookings.filter(
         (b) =>
@@ -3298,10 +3299,7 @@ export class MockDataProvider implements DataProvider {
         ? "They already have a booking for that class."
         : "You already have a booking for that class.";
     }
-    const seats = this.state.bookings.filter(
-      (b) => b.classSessionId === session.id && SEAT_STATUSES.includes(b.status),
-    ).length;
-    if (seats >= session.capacity) {
+    if (this.classIsFull(session)) {
       return "That class is full. Choose another, or ask staff.";
     }
     return null;
@@ -4272,8 +4270,15 @@ export class MockDataProvider implements DataProvider {
       const existing = this.state.classSessions.find((c) => c.id === data.id);
       if (existing) {
         // A class keeps the address it was given. Its title can change.
-        const changes = { ...data, slug: existing.slug };
+        const changes = {
+          ...data,
+          slug: existing.slug,
+          capacity: data.capacity ?? existing.capacity,
+        };
         const staffEditedFields = mergeStaffEdits(existing, changes);
+        if (existing.source === "zeffy" && data.capacity !== undefined) {
+          this.keepClassSize(existing, data.capacity, staffEditedFields, now);
+        }
         Object.assign(existing, changes, {
           staffEditedFields,
           updatedAt: now,
@@ -4291,7 +4296,7 @@ export class MockDataProvider implements DataProvider {
       instructorId: data.instructorId,
       startsAt: data.startsAt,
       endsAt: data.endsAt,
-      capacity: data.capacity,
+      capacity: data.capacity ?? this.state.settings.defaultClassCapacity ?? 8,
       priceCents: data.priceCents ?? 0,
       zeffyUrl: data.zeffyUrl ?? null,
       zeffyCampaignId: data.zeffyCampaignId ?? null,
@@ -4312,6 +4317,30 @@ export class MockDataProvider implements DataProvider {
     this.state.classSessions.push(session);
     if (description !== undefined) this.saveClassDescription(session, description);
     return session;
+  }
+
+  /**
+   * Remember that staff typed this class size, even when it is the same number
+   * as the stand-in. Zeffy sets its limit on the whole event, so the event's
+   * other dates get the size too.
+   */
+  private keepClassSize(
+    session: ClassSession,
+    size: number,
+    staffEditedFields: string[],
+    now: string,
+  ): void {
+    const known = this.toClassView(session).size;
+    if (known === size) return;
+    if (!staffEditedFields.includes("capacity")) staffEditedFields.push("capacity");
+    if (!session.zeffyCampaignId) return;
+    for (const other of this.state.classSessions) {
+      if (other === session || other.source !== "zeffy") continue;
+      if (other.zeffyCampaignId !== session.zeffyCampaignId) continue;
+      other.capacity = size;
+      other.staffEditedFields = [...new Set([...(other.staffEditedFields ?? []), "capacity"])];
+      other.updatedAt = now;
+    }
   }
 
   /**
@@ -4611,7 +4640,7 @@ export class MockDataProvider implements DataProvider {
     payment: import("@/lib/zeffy/types").ZeffyPayment,
     paidAtIso?: string,
   ): Promise<import("@/lib/zeffy/types").ZeffyApplyResult> {
-    const { applyZeffyPaymentToStore } = await import(
+    const { applyZeffyPaymentToStore, classForPayment } = await import(
       "@/lib/zeffy/apply-payment"
     );
 
@@ -4621,10 +4650,7 @@ export class MockDataProvider implements DataProvider {
         findBookingByPaymentId: (paymentId) =>
           this.state.bookings.find((b) => b.zeffyPaymentId === paymentId) ??
           null,
-        findClassByCampaignId: (campaignId) =>
-          this.state.classSessions.find(
-            (c) => c.zeffyCampaignId === campaignId,
-          ) ?? null,
+        findClassForPayment: (p) => classForPayment(this.state.classSessions, p),
         findUserByEmail: (email) =>
           this.state.users.find((u) => u.email.toLowerCase() === email) ?? null,
         listBookingsForClass: (classSessionId) =>
@@ -4829,12 +4855,7 @@ export class MockDataProvider implements DataProvider {
     const session = this.state.classSessions.find((c) => c.id === classSessionId);
     if (!session) throw new Error("Class session not found");
 
-    const seats = this.state.bookings.filter(
-      (b) =>
-        b.classSessionId === classSessionId &&
-        SEAT_STATUSES.includes(b.status),
-    );
-    if (seats.length >= session.capacity) return null;
+    if (this.classIsFull(session)) return null;
 
     const next = this.state.bookings
       .filter(

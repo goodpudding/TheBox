@@ -178,6 +178,7 @@ describe("what staff type", () => {
       closed: false,
       repeat: "monthly",
       until: null,
+      skip: [],
     });
     const allDay = checkedCalendarNotice({ ...input, startTime: "", endTime: "" });
     expect([allDay.startTime, allDay.endTime]).toEqual([null, null]);

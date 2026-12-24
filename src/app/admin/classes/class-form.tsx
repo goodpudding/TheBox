@@ -35,7 +35,7 @@ export function ClassForm({
   submitLabel,
   onSubmit,
 }: {
-  initial?: Partial<ClassSession> | null;
+  initial?: (Partial<ClassSession> & { size?: number | null }) | null;
   /** What the class page says about this session today, as HTML. */
   initialDescription?: string;
   staff: User[];
@@ -48,6 +48,8 @@ export function ClassForm({
   const [prereqs, setPrereqs] = useState<string[]>(
     initial?.prerequisiteCertificationIds ?? [],
   );
+  /** Zeffy did not say how big this class is, and nobody has typed it. */
+  const sizeUnknown = initial?.source === "zeffy" && initial.size === null;
   const [published, setPublished] = useState(initial?.published ?? true);
   /** Set once staff change the description. Left alone, it is not sent. */
   const [description, setDescription] = useState<string | undefined>(undefined);
@@ -72,7 +74,7 @@ export function ClassForm({
         instructorId: String(form.get("instructorId") ?? ""),
         startsAt: fromDatetimeLocalValue(String(form.get("startsAt") ?? "")),
         endsAt: fromDatetimeLocalValue(String(form.get("endsAt") ?? "")),
-        capacity: Number(form.get("capacity") ?? 0),
+        capacity: Number(form.get("capacity")) || undefined,
         priceCents: Math.round(dollars * 100),
         zeffyUrl: String(form.get("zeffyUrl") ?? "").trim() || null,
         zeffyCampaignId:
@@ -183,15 +185,22 @@ export function ClassForm({
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="capacity">Capacity</Label>
+          <Label htmlFor="capacity">Class size</Label>
           <Input
             id="capacity"
             name="capacity"
             type="number"
             min={1}
-            required
-            defaultValue={initial?.capacity ?? 8}
+            required={!sizeUnknown}
+            placeholder={sizeUnknown ? "Not known" : undefined}
+            defaultValue={sizeUnknown ? "" : (initial?.capacity ?? 8)}
           />
+          {initial?.source === "zeffy" ? (
+            <p className="text-xs text-secondary">
+              In people. Used for every date of this Zeffy event. Zeffy sells up
+              to its own limit, so keep the two the same.
+            </p>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="priceDollars">Price (USD)</Label>

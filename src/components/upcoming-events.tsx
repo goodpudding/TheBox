@@ -9,7 +9,6 @@ import {
   formatTimeRange,
   formatWeekdayDate,
 } from "@/lib/format";
-import { formatMoney } from "@/lib/utils";
 import type { ClassCategory, ClassSessionView } from "@/lib/data";
 
 const CATEGORY_LABEL: Record<ClassCategory, string> = {
@@ -102,20 +101,20 @@ export function UpcomingEvents({
                     </p>
                     <p className="mt-1 text-sm text-secondary">
                       {session.location}
-                      {session.spotsRemaining <= 0
-                        ? " · Waitlist"
-                        : session.spotsRemaining <= 3
-                          ? ` · ${session.spotsRemaining} spots left`
-                          : ""}
+                      {session.salesClosed
+                        ? " · Sign-ups closed"
+                        : session.spotsRemaining === null || session.spotsRemaining > 3
+                          ? ""
+                          : session.spotsRemaining === 0
+                            ? " · Waitlist"
+                            : ` · ${session.spotsRemaining} spot${session.spotsRemaining === 1 ? "" : "s"} left`}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-3">
                     <p className="font-display text-sm font-semibold text-charcoal">
-                      {session.priceCents === 0
-                        ? "Free"
-                        : formatMoney(session.priceCents)}
+                      {session.priceText}
                     </p>
-                    {session.zeffyUrl ? (
+                    {session.zeffyUrl && !session.salesClosed ? (
                       <Button asChild size="sm" variant="secondary">
                         <a
                           href={session.zeffyUrl}
@@ -129,7 +128,7 @@ export function UpcomingEvents({
                       <Button asChild size="sm" variant="secondary">
                         <Link href={`/classes/${session.id}`}>Details</Link>
                       </Button>
-                    ) : (
+                    ) : session.salesClosed ? null : (
                       <Button asChild size="sm" variant="outline">
                         <Link href="/login">Sign in to book</Link>
                       </Button>

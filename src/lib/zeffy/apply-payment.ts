@@ -26,7 +26,7 @@ export function isTicketingPayment(payment: ZeffyPayment): boolean {
 
 export interface ZeffyBookingStore {
   findBookingByPaymentId(paymentId: string): Booking | null;
-  findClassByCampaignId(campaignId: string): ClassSession | null;
+  findClassForPayment(payment: ZeffyPayment): ClassSession | null;
   findUserByEmail(email: string): User | null;
   listBookingsForClass(classSessionId: string): Booking[];
   createBookedPaid(input: {
@@ -40,6 +40,18 @@ export interface ZeffyBookingStore {
     paymentId: string;
     paidAt: string;
   }): Booking;
+}
+
+/**
+ * The class a payment is for. An event with several dates has a class for
+ * each, so the date bought decides.
+ */
+export function classForPayment<
+  T extends { zeffyCampaignId?: string | null; zeffyOccurrenceId?: string | null },
+>(classes: readonly T[], payment: ZeffyPayment): T | null {
+  const linked = classes.filter((c) => c.zeffyCampaignId === payment.campaign_id);
+  if (linked.length <= 1) return linked[0] ?? null;
+  return linked.find((c) => c.zeffyOccurrenceId === payment.occurrence_id) ?? null;
 }
 
 /**
@@ -64,7 +76,7 @@ export function applyZeffyPaymentToStore(
     };
   }
 
-  const session = store.findClassByCampaignId(payment.campaign_id);
+  const session = store.findClassForPayment(payment);
   if (!session) {
     return {
       status: "ignored",
@@ -113,7 +125,9 @@ export function applyZeffyPaymentToStore(
   const seatsTaken = classBookings.filter((b) =>
     ACTIVE_SEAT.includes(b.status),
   ).length;
-  if (seatsTaken >= session.capacity) {
+  // Zeffy checks its own limit before it sells a ticket, so whoever paid for
+  // a Zeffy class has a place in it.
+  if (session.source !== "zeffy" && seatsTaken >= session.capacity) {
     return {
       status: "ignored",
       reason: "class_full",

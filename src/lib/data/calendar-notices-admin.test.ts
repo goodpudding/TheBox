@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { comingDates, noticeDates } from "@/lib/calendar-notices";
 import { createMockDataProvider } from "./mock-provider";
 import { allSiteRecords, shouldPersistAfter } from "./persist-delta";
 import { loadFixtures } from "./load-fixtures";
@@ -34,6 +35,27 @@ describe("calendar notices", () => {
 
     await provider.adminDeleteCalendarNotice(added.id);
     expect((await provider.adminListCalendarNotices()).map((n) => n.id)).not.toContain(added.id);
+  });
+
+  it("lets staff change and delete the board meeting that is already there", async () => {
+    const provider = createMockDataProvider();
+    const board = async () =>
+      (await provider.adminListCalendarNotices()).find((n) => /board meeting/i.test(n.title));
+    const before = (await board())!;
+    expect(before.repeat).toBe("monthly");
+
+    await provider.adminSaveCalendarNotice({
+      ...before,
+      endTime: "19:30",
+      skip: ["2027-02-10", "2027-02-11"],
+    });
+    const after = (await board())!;
+    expect(after).toMatchObject({ id: before.id, endTime: "19:30", skip: ["2027-02-10"] });
+    expect(noticeDates(after, "2027-01-01", "2027-03-31")).toEqual(["2027-01-13", "2027-03-10"]);
+    expect(comingDates(after, "2027-01-01", 3)).toEqual(["2027-01-13", "2027-02-10", "2027-03-10"]);
+
+    await provider.adminDeleteCalendarNotice(before.id);
+    expect(await board()).toBeUndefined();
   });
 
   it("does not bring back one that somebody else removed", async () => {

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import { hasStarted, type Now } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
-import { formatMoney } from "@/lib/utils";
+import { seatsText } from "@/lib/zeffy-class-numbers";
 import type { ClassCategory, ClassSessionView } from "@/lib/data";
 
 const CATEGORY_LABEL: Record<ClassCategory, string> = {
@@ -125,7 +125,7 @@ export default function AdminClassesPage() {
   return (
     <AdminShell
       title="Classes"
-      description="Upcoming sessions. A Zeffy date drops off this list, and off Google Calendar, after it ends."
+      description="Classes come from Zeffy every hour, with their prices and sign-ups. Zeffy does not share the size of a class: type it on the class, or put a line like “Class size: 6” in its Zeffy description. A date drops off Google Calendar after it ends."
     >
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild>
@@ -161,10 +161,6 @@ export default function AdminClassesPage() {
         <ul className="mt-10 divide-y divide-border border-y border-border">
           {classes.map((session) => {
             const status = classStatus(session, now);
-            const price =
-              session.priceCents <= 0
-                ? "Free"
-                : formatMoney(session.priceCents);
             return (
               <li key={session.id} className="py-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -191,9 +187,13 @@ export default function AdminClassesPage() {
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-charcoal">
-                  <span>{price}</span>
+                  <span>{session.priceText}</span>
                   <span>
-                    {session.bookedCount}/{session.capacity} booked
+                    {seatsText(session)}
+                    {session.source === "zeffy" && session.size === null
+                      ? " · class size not set"
+                      : ""}
+                    {session.salesClosed ? " · sales closed on Zeffy" : ""}
                     {session.waitlistCount > 0
                       ? ` · ${session.waitlistCount} waitlist`
                       : ""}

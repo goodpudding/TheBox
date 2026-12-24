@@ -29,6 +29,7 @@ const rows = new Map<string, Row>();
 
 vi.mock("@/lib/db", () => ({
   prisma: {
+    siteRecord: { findUnique: async () => null },
     classSession: {
       findMany: async () => [...rows.values()].map((row) => ({ ...row })),
       update: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) => {

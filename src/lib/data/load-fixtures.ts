@@ -2,6 +2,7 @@ import type { MockFixtureBundle } from "./types";
 import { billingFor, inferCreditGrantCents } from "../credits";
 import { FIRST_CALENDAR_NOTICES } from "../calendar-notices";
 import { DEFAULT_OPENING_HOURS } from "../opening-hours";
+import { normalizeZeffyClassNumbers } from "../zeffy-class-numbers";
 import { DEFAULT_RATE_CARD } from "../rate-card";
 import { DEFAULT_PROJECTS, DEFAULT_SITE_INFO } from "./site-info";
 
@@ -292,6 +293,7 @@ export function loadFixtures(): MockFixtureBundle {
     wishlistPurchaseReports:
       wishlistPurchaseReports as MockFixtureBundle["wishlistPurchaseReports"],
     wishlistFundraising: { ...DEFAULT_WISHLIST_FUNDRAISING },
+    zeffyClassNumbers: normalizeZeffyClassNumbers(null),
     contentPages: contentPages as MockFixtureBundle["contentPages"],
     waiverSignatures:
       waiverSignatures as MockFixtureBundle["waiverSignatures"],

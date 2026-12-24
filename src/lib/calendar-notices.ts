@@ -28,6 +28,8 @@ export interface CalendarNotice {
   repeat: NoticeRepeat;
   /** The last day a repeating notice can fall on. Null for no end. */
   until: string | null;
+  /** Dates of a repeating notice that are off this time. Missing on older rows. */
+  skip?: string[];
   published: boolean;
   createdAt: string;
   updatedAt: string;
@@ -43,6 +45,7 @@ export interface CalendarNoticeInput {
   closed?: boolean;
   repeat?: NoticeRepeat;
   until?: string | null;
+  skip?: string[];
   published?: boolean;
 }
 
@@ -81,9 +84,11 @@ export function addDays(day: string, count: number): string {
   return dayOf(dayMs(day) + count * DAY_MS);
 }
 
+type NoticeDates = Pick<CalendarNotice, "date" | "repeat" | "until" | "skip">;
+
 /** Every date the notice falls on from `from` to `to`, both included. */
 export function noticeDates(
-  notice: Pick<CalendarNotice, "date" | "repeat" | "until">,
+  notice: NoticeDates,
   from: string,
   to: string,
 ): string[] {
@@ -100,12 +105,23 @@ export function noticeDates(
     if (notice.repeat === "weekly" || weekOfMonth(day) === week) dates.push(day);
     day = addDays(day, 7);
   }
-  return dates;
+  return notice.skip?.length ? dates.filter((d) => !notice.skip!.includes(d)) : dates;
+}
+
+/** The next `count` dates a repeating notice would fall on, skipped ones too. */
+export function comingDates(
+  notice: Pick<CalendarNotice, "date" | "repeat" | "until">,
+  from: string,
+  count: number,
+): string[] {
+  const start = from > notice.date ? from : notice.date;
+  const { date, repeat, until } = notice;
+  return noticeDates({ date, repeat, until }, start, addDays(start, 400)).slice(0, count);
 }
 
 /** The first date on or after `from`, or null when the notice is over. */
 export function nextNoticeDate(
-  notice: Pick<CalendarNotice, "date" | "repeat" | "until">,
+  notice: NoticeDates,
   from: string,
 ): string | null {
   // A fifth weekday can be months away, never more than a few.
@@ -253,6 +269,8 @@ export function checkedCalendarNotice(
     if (input.until < input.date) throw new Error("Set the last date after the first one.");
     until = input.until;
   }
+  const skip = [...new Set(input.skip ?? [])].sort();
+  if (!skip.every(isCalendarDay)) throw new Error("Choose the dates to skip again.");
   return {
     title,
     date: input.date,
@@ -262,6 +280,10 @@ export function checkedCalendarNotice(
     closed: input.closed ?? false,
     repeat,
     until,
+    // Dates of an old schedule mean nothing once the day or the repeat changes.
+    skip: skip.filter(
+      (day) => noticeDates({ date: input.date, repeat, until }, day, day).length > 0 && repeat !== "none",
+    ),
   };
 }
 

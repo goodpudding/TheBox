@@ -11,7 +11,8 @@ export interface CalendarSession {
   startsAt: string;
   endsAt: string;
   priceCents: number;
-  capacity: number;
+  /** Null when the class size is not known. */
+  capacity: number | null;
   zeffyUrl: string | null;
   location: string;
   source: ClassSource;
@@ -58,7 +59,7 @@ export function shouldPushToCalendar(session: { source: ClassSource }): boolean 
 
 export function buildCalendarEvent(session: CalendarSession): CalendarEventBody {
   const register = session.zeffyUrl ? `Register: ${session.zeffyUrl}` : "";
-  const seats = `Seats: ${session.capacity}`;
+  const seats = session.capacity === null ? "" : `Seats: ${session.capacity}`;
   const blurb = (session.description ?? "").trim();
   const description = [blurb, register, seats].filter(Boolean).join("\n");
   return {

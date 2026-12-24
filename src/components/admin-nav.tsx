@@ -9,7 +9,7 @@ const LINKS = [
   { href: "/admin/members", label: "Members" },
   { href: "/admin/certifications", label: "Certifications" },
   { href: "/admin/classes", label: "Classes" },
-  { href: "/admin/notices", label: "Notices" },
+  { href: "/admin/notices", label: "Calendar events" },
   { href: "/admin/interest", label: "Interest" },
   { href: "/admin/reservations", label: "Reservations" },
   { href: "/admin/learn", label: "Learn" },
