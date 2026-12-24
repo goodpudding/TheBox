@@ -58,7 +58,7 @@ function writeDevUser(id: string | null): void {
 function DataProviders({ children }: { children: ReactNode }) {
   const live = isLiveDataMode();
   const [provider] = useState<DataProvider>(() =>
-    isLiveDataMode() ? createRemoteDataProvider() : createMockDataProvider("u-admin"),
+    isLiveDataMode() ? createRemoteDataProvider() : createMockDataProvider(null),
   );
   const { data: session, status } = useSession();
 
@@ -148,7 +148,7 @@ function DataProviders({ children }: { children: ReactNode }) {
   // would drop the Dev toolbar's user. Pick the same user again.
   useEffect(() => {
     if (live) return;
-    const saved = readDevUser() ?? "u-admin";
+    const saved = readDevUser();
     if (!saved) return;
     void (async () => {
       await provider.setCurrentUserId(saved);
