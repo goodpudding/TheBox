@@ -1,3 +1,4 @@
+import type { ZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
 import type { WishlistFundraising } from "./fundraising";
 import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { OpeningHours } from "@/lib/opening-hours";
@@ -1089,6 +1090,8 @@ export interface MockFixtureBundle {
   wishlistPurchaseReports: WishlistPurchaseReport[];
   /** The wishlist money goal and its Zeffy form. See src/lib/data/fundraising.ts. */
   wishlistFundraising: WishlistFundraising;
+  /** Sign-ups and sizes from Zeffy. See src/lib/zeffy-class-numbers.ts. */
+  zeffyClassNumbers: ZeffyClassNumbers;
   contentPages: ContentPage[];
   waiverSignatures: WaiverSignature[];
   policyAcknowledgements: PolicyAcknowledgement[];

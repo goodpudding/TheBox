@@ -126,9 +126,18 @@ Then use **Archive CSV-imported sessions** so the public classes page only shows
 
 `SYNC_SECRET` lets a caller `POST /api/sync/zeffy` without a staff session. The cron calls the sync directly and does not need it.
 
-### Notices
+### Class sign-ups, sizes and prices
 
-Things in the space that nobody signs up for (a board meeting, a day closed for setup) are kept under Admin → Notices, not in Zeffy. They show on the Events calendar with no Register button, and can repeat weekly or on the same weekday each month. They are `calendarNotices` rows in `SiteRecord`; the rules are in `src/lib/calendar-notices.ts`. They are not pushed to Google Calendar, and marking a day closed does not stop machine reservations.
+The hourly sync counts sign-ups from Zeffy's sales and keeps them in one `SiteRecord` row, `zeffyClassNumbers:default`: a count, a size, the prices and whether sales are closed for each date. It stores no names. The rules are in `src/lib/zeffy-class-numbers.ts`.
+
+- A pair or couple ticket counts as two people. Full refunds, failed payments and add-ons are left out.
+- Zeffy's API does not share the limit set on a whole event. The size comes from a number staff type under Admin → Classes (it is used for every date of that event), or a line like `Class size: 6` in the Zeffy description. With neither, the site shows how many signed up and no spots left. `ClassSession.capacity` then holds the default size as a stand-in and must not be shown.
+- When Zeffy sales are closed, a class nobody signed up for comes off the calendar. One with sign-ups stays, without a Register button.
+- When the sales cannot be read, the last count stands.
+
+### Calendar events
+
+Things in the space that nobody signs up for (a board meeting, a day closed for setup) are kept under Admin → Calendar events (`/admin/notices`), not in Zeffy. Staff can add, edit and delete them there, or from the buttons they see on the Events calendar. They show on the Events calendar with no Register button, and can repeat weekly or on the same weekday each month, with single dates skipped. They are `calendarNotices` rows in `SiteRecord`; the rules are in `src/lib/calendar-notices.ts`. They are not pushed to Google Calendar, and marking a day closed does not stop machine reservations.
 
 ## Prisma (SQLite)
 

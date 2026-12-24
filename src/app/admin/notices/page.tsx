@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  comingDates,
   isCalendarDay,
   nextNoticeDate,
   noticeDayLabel,
@@ -31,8 +32,12 @@ type Draft = {
   closed: boolean;
   repeat: NoticeRepeat;
   until: string;
+  skip: string[];
   published: boolean;
 };
+
+/** How many coming dates of a repeating event staff can take off one by one. */
+const DATES_SHOWN = 6;
 
 const blank = (): Draft => ({
   title: "",
@@ -43,6 +48,7 @@ const blank = (): Draft => ({
   closed: false,
   repeat: "none",
   until: "",
+  skip: [],
   published: true,
 });
 
@@ -56,6 +62,7 @@ const toDraft = (n: CalendarNotice): Draft => ({
   closed: n.closed,
   repeat: n.repeat,
   until: n.until ?? "",
+  skip: n.skip ?? [],
   published: n.published,
 });
 
@@ -76,12 +83,19 @@ export default function AdminNoticesPage() {
     provider
       .adminListCalendarNotices()
       .then((list) => {
-        if (!cancelled) setNotices(list);
+        if (cancelled) return;
+        setNotices(list);
+        // "?edit=…" and "?new" come from the buttons on the Events calendar.
+        const asked = new URLSearchParams(window.location.search);
+        const wanted = list.find((n) => n.id === asked.get("edit"));
+        if (wanted) setDraft(toDraft(wanted));
+        else if (asked.has("new")) setDraft(blank());
+        if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
         setNotices([]);
-        setError(err instanceof Error ? err.message : "Could not load the notices.");
+        setError(err instanceof Error ? err.message : "Could not load the events.");
       });
     return () => {
       cancelled = true;
@@ -115,32 +129,44 @@ export default function AdminNoticesPage() {
   async function onDelete(notice: CalendarNotice) {
     const what =
       notice.repeat === "none" ? notice.title : `every date of ${notice.title}`;
-    if (!window.confirm(`Remove ${what} from the calendar?`)) return;
+    if (!window.confirm(`Delete ${what} from the calendar?`)) return;
     setMessage(null);
     setError(null);
     try {
       await provider.adminDeleteCalendarNotice(notice.id);
-      setMessage(`Removed ${notice.title}.`);
+      setMessage(`Deleted ${notice.title}.`);
       bump();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove.");
+      setError(err instanceof Error ? err.message : "Could not delete.");
     }
   }
 
   const today = now === null ? null : shopDay(now);
   const day = draft && isCalendarDay(draft.date) ? draft.date : null;
+  const coming =
+    draft && day && today && draft.repeat !== "none"
+      ? comingDates(
+          {
+            date: day,
+            repeat: draft.repeat,
+            until: isCalendarDay(draft.until) ? draft.until : null,
+          },
+          today,
+          DATES_SHOWN,
+        )
+      : [];
 
   return (
     <AdminShell
-      title="Notices"
-      description="Things going on in the space that nobody signs up for, like a board meeting or a day closed for setup. They show on the Events calendar with no Register button."
+      title="Calendar events"
+      description="Things going on in the space that nobody signs up for, like a board meeting or a day closed for setup. Add, edit or delete them here and they show on the Events calendar with no Register button. Classes come from Zeffy by themselves."
     >
       <AdminNotice message={message} error={error} />
 
       {draft ? (
         <form onSubmit={(e) => void onSubmit(e)} className="max-w-xl space-y-5">
           <h2 className="font-display text-xl font-semibold text-brown">
-            {draft.id ? "Edit notice" : "Add a notice"}
+            {draft.id ? "Edit event" : "Add an event"}
           </h2>
           <div className="space-y-2">
             <Label htmlFor="notice-title">Title</Label>
@@ -223,6 +249,34 @@ export default function AdminNoticesPage() {
               </p>
             </div>
           ) : null}
+          {coming.length > 0 ? (
+            <fieldset className="space-y-2">
+              <legend className="font-display text-sm font-medium text-brown">
+                Coming dates
+              </legend>
+              <p className="text-sm text-secondary">
+                Untick a date to take only that one off the calendar.
+              </p>
+              {coming.map((date) => (
+                <label key={date} className="flex items-center gap-3 text-charcoal">
+                  <input
+                    type="checkbox"
+                    className="size-5"
+                    checked={!draft.skip.includes(date)}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        skip: e.target.checked
+                          ? draft.skip.filter((d) => d !== date)
+                          : [...draft.skip, date],
+                      })
+                    }
+                  />
+                  {noticeDayLabel(date)}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="notice-note">Note (optional)</Label>
             <Textarea
@@ -262,12 +316,12 @@ export default function AdminNoticesPage() {
       ) : (
         <>
           <Button type="button" onClick={() => open(blank())}>
-            Add a notice
+            Add an event
           </Button>
           {notices === null ? (
-            <p className="mt-8 text-secondary">Loading notices…</p>
+            <p className="mt-8 text-secondary">Loading events…</p>
           ) : notices.length === 0 ? (
-            <p className="mt-8 text-secondary">No notices yet.</p>
+            <p className="mt-8 text-secondary">No events yet.</p>
           ) : (
             <ul className="mt-8 divide-y divide-border border-y border-border">
               {notices.map((n) => {
@@ -301,10 +355,10 @@ export default function AdminNoticesPage() {
                       <Button
                         type="button"
                         variant="ghost"
-                        aria-label={`Remove ${n.title}, ${noticeDayLabel(n.date)}`}
+                        aria-label={`Delete ${n.title}, ${noticeDayLabel(n.date)}`}
                         onClick={() => void onDelete(n)}
                       >
-                        Remove
+                        Delete
                       </Button>
                     </div>
                   </li>

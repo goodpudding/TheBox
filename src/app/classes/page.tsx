@@ -7,7 +7,6 @@ import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
 import { formatDateTime } from "@/lib/format";
-import { formatMoney } from "@/lib/utils";
 import type { ClassCategory, ClassSessionView } from "@/lib/data";
 
 const CATEGORIES: { value: ClassCategory | "all"; label: string }[] = [
@@ -142,10 +141,11 @@ function ClassesBody() {
         <ul className="mt-12 divide-y divide-border border-y border-border">
           {filtered.map((session) => {
             const booking = session.currentUserBooking;
-            const price =
-              session.priceCents <= 0 ? "Free" : formatMoney(session.priceCents);
-            const spots =
-              session.spotsRemaining > 0
+            const spots = session.salesClosed
+              ? "Sign-ups closed"
+              : session.spotsRemaining === null
+                ? null
+                : session.spotsRemaining > 0
                 ? `${session.spotsRemaining} spot${session.spotsRemaining === 1 ? "" : "s"} left`
                 : session.waitlistCount > 0
                   ? `Full · ${session.waitlistCount} on waitlist`
@@ -181,8 +181,8 @@ function ClassesBody() {
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-charcoal">
-                  <span>{price}</span>
-                  <span>{spots}</span>
+                  <span>{session.priceText}</span>
+                  {spots ? <span>{spots}</span> : null}
                 </div>
                 <p className="mt-4">
                   <Link

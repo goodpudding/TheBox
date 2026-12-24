@@ -30,7 +30,7 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { isStillAhead, upcomingByStart } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
-import { formatMoney, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { ClassCategory, ClassSessionView } from "@/lib/data";
 
 type LayoutMode = "calendar" | "list";
@@ -121,13 +121,26 @@ function toZoned(iso: string) {
   );
 }
 
+/** What the public sees about room in a class. Null when it is not known. */
+function sessionSeatsLabel(session: ClassSessionView): string | null {
+  if (session.salesClosed) return "Sign-ups closed";
+  if (session.spotsRemaining === null) return null;
+  if (session.spotsRemaining > 0) {
+    return `${session.spotsRemaining} spot${session.spotsRemaining === 1 ? "" : "s"} left`;
+  }
+  if (session.waitlistCount > 0) {
+    return `Full · ${session.waitlistCount} on waitlist`;
+  }
+  return "Full · join waitlist";
+}
+
+/** Where to buy a ticket, while there are tickets to buy. */
+function registerUrl(session: ClassSessionView): string | null {
+  return session.salesClosed ? null : (session.zeffyUrl ?? null);
+}
+
 function toCalendarEvent(session: ClassSessionView): CalendarEvent {
-  const price =
-    session.priceCents === 0 ? "Free" : formatMoney(session.priceCents);
-  const seats =
-    session.spotsRemaining <= 0
-      ? "Waitlist"
-      : `${session.spotsRemaining} spots left`;
+  const register = registerUrl(session);
 
   return {
     id: session.id,
@@ -138,18 +151,20 @@ function toCalendarEvent(session: ClassSessionView): CalendarEvent {
     calendarId: session.category,
     description: [
       CATEGORY_LABEL[session.category],
-      price,
-      seats,
+      session.priceText,
+      sessionSeatsLabel(session),
       session.instructor.displayName
         ? `Instructor: ${session.instructor.displayName}`
         : null,
-      session.zeffyUrl
-        ? `Register: ${session.zeffyUrl}`
-        : "Sign in on the portal to book",
+      register
+        ? `Register: ${register}`
+        : session.salesClosed
+          ? null
+          : "Sign in on the portal to book",
     ]
       .filter(Boolean)
       .join("\n"),
-    zeffyUrl: session.zeffyUrl,
+    zeffyUrl: register,
     category: session.category,
   };
 }
@@ -176,20 +191,6 @@ function toNoticeEvent(row: NoticeOccurrence): CalendarEvent {
   };
 }
 
-function sessionPriceLabel(session: ClassSessionView) {
-  return session.priceCents === 0 ? "Free" : formatMoney(session.priceCents);
-}
-
-function sessionSeatsLabel(session: ClassSessionView) {
-  if (session.spotsRemaining > 0) {
-    return `${session.spotsRemaining} spot${session.spotsRemaining === 1 ? "" : "s"} left`;
-  }
-  if (session.waitlistCount > 0) {
-    return `Full · ${session.waitlistCount} on waitlist`;
-  }
-  return "Full · join waitlist";
-}
-
 export function EventsCalendar() {
   const { provider, currentUser, revision } = useData();
   const [classes, setClasses] = useState<ClassSessionView[] | null>(null);
@@ -198,6 +199,7 @@ export function EventsCalendar() {
   const [layout, setLayout] = useState<LayoutMode>("calendar");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
+  const isStaff = currentUser?.role === "staff" || currentUser?.role === "admin";
 
   const eventModal = useMemo(() => createEventModalPlugin(), []);
   const monthGrid = useMemo(() => createViewMonthGrid(), []);
@@ -299,6 +301,16 @@ export function EventsCalendar() {
 
   return (
     <div className="space-y-6">
+      {isStaff ? (
+        <p>
+          <Link
+            href="/admin/notices?new"
+            className="font-display inline-flex h-11 items-center rounded-full bg-button px-5 text-sm font-semibold text-white hover:bg-button-hover"
+          >
+            Add an event
+          </Link>
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((c) => (
@@ -368,13 +380,23 @@ export function EventsCalendar() {
                   {selectedNotice.notice.note}
                 </p>
               ) : null}
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                className="mt-5 font-display text-sm text-secondary underline"
-              >
-                Clear
-              </button>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                {isStaff ? (
+                  <Link
+                    href={`/admin/notices?edit=${selectedNotice.notice.id}`}
+                    className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
+                  >
+                    Edit event
+                  </Link>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="font-display text-sm text-secondary underline"
+                >
+                  Clear
+                </button>
+              </div>
             </aside>
           ) : selected ? (
             <aside className="rounded-2xl border border-border bg-surface px-5 py-5 sm:px-6">
@@ -383,15 +405,14 @@ export function EventsCalendar() {
                 {selected.title}
               </h3>
               <p className="mt-2 text-secondary">
-                {selected.location} · {sessionPriceLabel(selected)}
-                {selected.spotsRemaining <= 0
-                  ? " · Waitlist"
-                  : ` · ${selected.spotsRemaining} spots left`}
+                {[selected.location, selected.priceText, sessionSeatsLabel(selected)]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
-                {selected.zeffyUrl ? (
+                {registerUrl(selected) ? (
                   <a
-                    href={selected.zeffyUrl}
+                    href={registerUrl(selected)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-display inline-flex h-11 items-center rounded-full bg-button px-5 text-sm font-semibold text-white hover:bg-button-hover"
@@ -406,7 +427,7 @@ export function EventsCalendar() {
                   >
                     Member details
                   </Link>
-                ) : (
+                ) : selected.salesClosed ? null : (
                   <Link
                     href="/login"
                     className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
@@ -414,6 +435,14 @@ export function EventsCalendar() {
                     Sign in to book
                   </Link>
                 )}
+                {isStaff ? (
+                  <Link
+                    href={`/admin/classes/${selected.id}`}
+                    className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
+                  >
+                    Edit class
+                  </Link>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setSelectedId(null)}
@@ -460,6 +489,16 @@ export function EventsCalendar() {
                   {occurrence.notice.note}
                 </p>
               ) : null}
+              {isStaff ? (
+                <p className="mt-4">
+                  <Link
+                    href={`/admin/notices?edit=${occurrence.notice.id}`}
+                    className="font-display text-sm font-semibold text-brown hover:underline"
+                  >
+                    Edit event →
+                  </Link>
+                </p>
+              ) : null}
             </li>
           ) : (
             <li key={session.id} className="py-6">
@@ -482,13 +521,13 @@ export function EventsCalendar() {
                 </StatusPill>
               </div>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-charcoal">
-                <span>{sessionPriceLabel(session)}</span>
-                <span>{sessionSeatsLabel(session)}</span>
+                <span>{session.priceText}</span>
+                {sessionSeatsLabel(session) ? <span>{sessionSeatsLabel(session)}</span> : null}
               </div>
               <div className="mt-4 flex flex-wrap gap-4">
-                {session.zeffyUrl ? (
+                {registerUrl(session) ? (
                   <a
-                    href={session.zeffyUrl}
+                    href={registerUrl(session)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-display text-sm font-semibold text-primary-text hover:underline"
@@ -503,7 +542,7 @@ export function EventsCalendar() {
                   >
                     Member details →
                   </Link>
-                ) : (
+                ) : session.salesClosed ? null : (
                   <Link
                     href="/login"
                     className="font-display text-sm font-semibold text-brown hover:underline"

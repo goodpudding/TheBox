@@ -14,6 +14,7 @@ import { isStillAhead } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
 import { formatMoney, formatMoneyExact } from "@/lib/utils";
 import { classCreditsShortfallMessage } from "@/lib/credits";
+import { seatsText } from "@/lib/zeffy-class-numbers";
 import type {
   Certification,
   ClassCategory,
@@ -270,12 +271,16 @@ function ClassDetailBody() {
           </dd>
         </div>
         <div>
-          <dt className="font-display font-semibold text-brown">Capacity</dt>
+          <dt className="font-display font-semibold text-brown">Sign-ups</dt>
           <dd className="mt-1 text-charcoal">
-            {session.bookedCount} / {session.capacity} booked
-            {session.spotsRemaining > 0
-              ? ` · ${session.spotsRemaining} open`
-              : " · full"}
+            {seatsText(session)}
+            {session.salesClosed
+              ? " · sign-ups closed"
+              : session.spotsRemaining === null
+                ? ""
+                : session.spotsRemaining > 0
+                  ? ` · ${session.spotsRemaining} open`
+                  : " · full"}
             {session.waitlistCount > 0
               ? ` · ${session.waitlistCount} waitlisted`
               : ""}
@@ -380,11 +385,15 @@ function ClassDetailBody() {
           <p className="mt-4 text-sm text-charcoal">
             This class was cancelled, so it cannot be booked.
           </p>
+        ) : session.salesClosed ? (
+          <p className="mt-4 text-sm text-charcoal">
+            Sign-ups for this class are closed.
+          </p>
         ) : (
           <div className="mt-4 space-y-4">
             <TextBlock
               slug={
-                session.spotsRemaining > 0
+                session.spotsRemaining !== 0
                   ? session.priceCents > 0
                     ? "class-booking-paid"
                     : "class-booking-free"
@@ -397,7 +406,7 @@ function ClassDetailBody() {
               disabled={busy}
               onClick={() => void onBook()}
             >
-              {session.spotsRemaining > 0 ? "Book" : "Join waitlist"}
+              {session.spotsRemaining !== 0 ? "Book" : "Join waitlist"}
             </Button>
           </div>
         )}

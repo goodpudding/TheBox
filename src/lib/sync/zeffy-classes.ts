@@ -2,6 +2,13 @@ import { cleanContentHtml, contentHtmlHasText } from "@/lib/data/content-html";
 import { isMembershipCampaign } from "@/lib/zeffy/memberships";
 import type { ZeffyCampaign, ZeffyRate } from "@/lib/zeffy/types";
 import type { ClassSession, ClassSource } from "@/lib/data/types";
+import {
+  classSizeFromZeffy,
+  zeffyDateKey,
+  zeffyPriceText,
+  zeffySalesClosed,
+  type ZeffyClassNumbers,
+} from "@/lib/zeffy-class-numbers";
 
 export const SHOP_ADDRESS = "611 SW 152nd St, Burien, WA";
 export const SINGLE_OCCURRENCE_ID = "default";
@@ -48,6 +55,8 @@ export interface ClassSyncPlan {
   upserts: PlannedClass[];
   /** One per listed event that has a description on Zeffy. */
   descriptions: PlannedDescription[];
+  /** What the site shows for each date: sign-ups, size, price, sales closed. */
+  numbers: ZeffyClassNumbers["dates"];
   cancelIds: string[];
   created: number;
   updated: number;
@@ -67,17 +76,6 @@ export function lowestPriceCents(rates: ZeffyRate[] | undefined): number {
     .filter((amount) => Number.isFinite(amount) && amount > 0);
   if (amounts.length === 0) return 0;
   return Math.min(...amounts);
-}
-
-export function capacityFromRates(
-  rates: ZeffyRate[] | undefined,
-  fallback: number,
-): number {
-  const seats = (rates ?? [])
-    .map((rate) => rate.seats)
-    .filter((seats): seats is number => typeof seats === "number" && seats > 0);
-  if (seats.length === 0) return fallback;
-  return seats.reduce((sum, n) => sum + n, 0);
 }
 
 function campaignEndMs(campaign: ZeffyCampaign): number | null {
@@ -110,10 +108,6 @@ function isCancelledCampaign(campaign: ZeffyCampaign): boolean {
   if (campaign.is_archived) return true;
   const status = campaign.status.toLowerCase();
   return status === "archived" || status === "cancelled" || status === "canceled";
-}
-
-function occurrenceKey(campaignId: string, occurrenceId: string): string {
-  return `${campaignId}:${occurrenceId}`;
 }
 
 function slugFor(campaignId: string, occurrenceId: string): string {
@@ -179,7 +173,12 @@ export function planClassSync(input: {
   existing: ClassSyncRow[];
   now: Date;
   defaultInstructorId: string | null;
+  /** Stored when the class size is not known. Never shown as one. */
   defaultCapacity: number;
+  /** People signed up on Zeffy by `zeffyDateKey`. Missing or null: not known. */
+  signups?: Record<string, number | null>;
+  /** Classes somebody has booked on the site itself. */
+  bookedIds?: ReadonlySet<string>;
   shopAddress?: string;
 }): ClassSyncPlan {
   const address = input.shopAddress ?? SHOP_ADDRESS;
@@ -188,13 +187,20 @@ export function planClassSync(input: {
     zeffyRows
       .filter((row) => row.zeffyCampaignId)
       .map((row) => [
-        occurrenceKey(row.zeffyCampaignId!, row.zeffyOccurrenceId ?? SINGLE_OCCURRENCE_ID),
+        zeffyDateKey(row.zeffyCampaignId!, row.zeffyOccurrenceId ?? SINGLE_OCCURRENCE_ID),
         row,
       ]),
   );
   const seen = new Set<string>();
   const upserts: PlannedClass[] = [];
   const descriptions: PlannedDescription[] = [];
+  const numbers: ClassSyncPlan["numbers"] = {};
+  const someActive = input.campaigns.some(
+    (c) =>
+      isClassCampaign(c) &&
+      campaignInWindow(c, input.now) &&
+      c.status.toLowerCase() === "active",
+  );
   let created = 0;
   let updated = 0;
 
@@ -203,6 +209,16 @@ export function planClassSync(input: {
       continue;
     }
     const cancelled = isCancelledCampaign(campaign);
+    const salesClosed = zeffySalesClosed(campaign, someActive);
+    // Staff type a class size once. Zeffy sets its limit on the whole event,
+    // so a date added later gets the same size.
+    const typedSize = zeffyRows.find(
+      (row) =>
+        row.zeffyCampaignId === campaign.id &&
+        (row.staffEditedFields ?? []).includes("capacity"),
+    )?.capacity;
+    const size = typedSize ?? classSizeFromZeffy(campaign);
+    const price = zeffyPriceText(campaign.rates);
     const descriptionHtml = zeffyDescriptionHtml(campaign.description);
     const descriptionSlug = zeffyDescriptionSlug(campaign.id);
     let listed = false;
@@ -220,8 +236,10 @@ export function planClassSync(input: {
 
     for (const occurrence of occurrences) {
       const occurrenceId = occurrence.id || SINGLE_OCCURRENCE_ID;
-      const key = occurrenceKey(campaign.id, occurrenceId);
+      const key = zeffyDateKey(campaign.id, occurrenceId);
       seen.add(key);
+      const signedUp = input.signups?.[key] ?? null;
+      numbers[key] = { signedUp, size, salesClosed, price };
       const existing = byKey.get(key) ?? null;
       const startsAt =
         zeffyTimeToIso(occurrence.start) ??
@@ -235,6 +253,11 @@ export function planClassSync(input: {
         continue;
       }
       const priceCents = lowestPriceCents(campaign.rates);
+      // Sales closed with nobody signed up is how a class is called off in
+      // Zeffy. With people signed up it is still on, only full or past its
+      // sign-up day, so it stays and says sign-ups are closed.
+      const calledOff =
+        salesClosed && signedUp === 0 && !(existing && input.bookedIds?.has(existing.id));
       const fields: Omit<ClassSyncRow, "id" | "staffEditedFields"> = {
         title: campaign.title,
         slug: existing?.slug ?? slugFor(campaign.id, occurrenceId),
@@ -251,7 +274,7 @@ export function planClassSync(input: {
         instructorId: input.defaultInstructorId ?? existing?.instructorId ?? "",
         startsAt,
         endsAt,
-        capacity: capacityFromRates(campaign.rates, input.defaultCapacity),
+        capacity: size ?? input.defaultCapacity,
         priceCents,
         zeffyUrl: campaign.url,
         zeffyCampaignId: campaign.id,
@@ -260,7 +283,9 @@ export function planClassSync(input: {
         location: campaign.location?.trim() || address,
         published: true,
         cancelledAt:
-          cancelled || occurrence.is_archived ? input.now.toISOString() : null,
+          cancelled || occurrence.is_archived || calledOff
+            ? input.now.toISOString()
+            : null,
         prerequisiteCertificationIds: existing?.prerequisiteCertificationIds ?? [],
         cancellationCutoffHours: existing?.cancellationCutoffHours ?? null,
       };
@@ -288,7 +313,7 @@ export function planClassSync(input: {
   for (const row of zeffyRows) {
     if (row.cancelledAt) continue;
     const ended = new Date(row.endsAt).getTime() < input.now.getTime();
-    const key = occurrenceKey(
+    const key = zeffyDateKey(
       row.zeffyCampaignId ?? "",
       row.zeffyOccurrenceId ?? SINGLE_OCCURRENCE_ID,
     );
@@ -298,6 +323,7 @@ export function planClassSync(input: {
   return {
     upserts,
     descriptions,
+    numbers,
     cancelIds,
     created,
     updated,

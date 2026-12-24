@@ -4,6 +4,7 @@ import { loadFixtures } from "./load-fixtures";
 import { DEFAULT_SITE_INFO } from "./site-info";
 import { normalizeOpeningHours } from "../opening-hours";
 import { normalizeRateCard } from "../rate-card";
+import { normalizeZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
 import { normalizeWishlistFundraising } from "./fundraising";
 import {
   CODE_ALREADY_USED,
@@ -1139,6 +1140,7 @@ export async function loadBundleFromPrisma(): Promise<MockFixtureBundle> {
     wishlistFundraising: normalizeWishlistFundraising(
       siteRecords.single("wishlistFundraising"),
     ),
+    zeffyClassNumbers: normalizeZeffyClassNumbers(siteRecords.single("zeffyClassNumbers")),
     wishlistPurchaseReports: siteRecords.list("wishlistPurchaseReports"),
   };
 }

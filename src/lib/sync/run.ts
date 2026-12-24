@@ -1,5 +1,16 @@
 import { prisma } from "@/lib/db";
-import { listAllZeffyCampaigns, getZeffyCampaign } from "@/lib/zeffy/client";
+import {
+  getZeffyCampaign,
+  listAllZeffyCampaigns,
+  listAllZeffyPayments,
+} from "@/lib/zeffy/client";
+import {
+  classSeats,
+  countSignups,
+  normalizeZeffyClassNumbers,
+  zeffyDateKey,
+  type ZeffyClassNumbers,
+} from "@/lib/zeffy-class-numbers";
 import type { ZeffyCampaign } from "@/lib/zeffy/types";
 import type { ClassSource } from "@/lib/data/types";
 import { saveClassDescriptions } from "@/lib/sync/class-descriptions";
@@ -70,6 +81,57 @@ async function loadExisting(): Promise<ClassSyncRow[]> {
   }));
 }
 
+const NUMBERS_RECORD = "zeffyClassNumbers:default";
+/** Nobody buys a class ticket more than a year ahead. */
+const PAYMENT_DAYS = 365;
+
+async function loadNumbers(): Promise<ZeffyClassNumbers> {
+  const row = await prisma.siteRecord.findUnique({ where: { id: NUMBERS_RECORD } });
+  try {
+    return normalizeZeffyClassNumbers(row ? JSON.parse(row.data) : null);
+  } catch {
+    return normalizeZeffyClassNumbers(null);
+  }
+}
+
+async function saveNumbers(numbers: ZeffyClassNumbers): Promise<void> {
+  const data = JSON.stringify(numbers);
+  await prisma.siteRecord.upsert({
+    where: { id: NUMBERS_RECORD },
+    create: { id: NUMBERS_RECORD, collection: "zeffyClassNumbers", data },
+    update: { data },
+  });
+}
+
+/**
+ * People signed up for each class date, counted from what Zeffy sold. When
+ * the sales cannot be read this time, the last count stands.
+ */
+async function readSignups(
+  campaigns: ZeffyCampaign[],
+  previous: ZeffyClassNumbers,
+  now: Date,
+): Promise<Record<string, number | null>> {
+  const out: Record<string, number | null> = {};
+  try {
+    const payments = await listAllZeffyPayments({
+      createdGte: Math.floor(now.getTime() / 1000) - PAYMENT_DAYS * 24 * 60 * 60,
+    });
+    for (const campaign of campaigns) {
+      if (!isClassCampaign(campaign) || !campaignInWindow(campaign, now)) continue;
+      for (const [date, people] of Object.entries(countSignups(campaign, payments))) {
+        out[zeffyDateKey(campaign.id, date)] = people;
+      }
+    }
+    return out;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "payments fetch failed";
+    console.error(JSON.stringify({ zeffyPayments: message }));
+    for (const [key, date] of Object.entries(previous.dates)) out[key] = date.signedUp;
+    return out;
+  }
+}
+
 export async function syncClassesFromZeffy(now = new Date()): Promise<{
   created: number;
   updated: number;
@@ -107,12 +169,19 @@ export async function syncClassesFromZeffy(now = new Date()): Promise<{
     );
   }
   const existing = await loadExisting();
+  const signups = await readSignups(campaigns, await loadNumbers(), now);
+  const booked = await prisma.booking.findMany({
+    where: { status: { in: ["booked", "awaiting_payment", "attended"] } },
+    select: { classSessionId: true },
+  });
   const plan = planClassSync({
     campaigns,
     existing,
     now,
     defaultInstructorId: instructorId,
     defaultCapacity: settings?.defaultClassCapacity ?? 8,
+    signups,
+    bookedIds: new Set(booked.map((b) => b.classSessionId)),
   });
   const pulled = campaigns.filter(
     (campaign) => isClassCampaign(campaign) && campaignInWindow(campaign, now),
@@ -121,6 +190,7 @@ export async function syncClassesFromZeffy(now = new Date()): Promise<{
 
   // Pages first: a class must never point at a description that is not there.
   await saveClassDescriptions(plan.descriptions, syncedAt);
+  await saveNumbers({ checkedAt: syncedAt.toISOString(), dates: plan.numbers });
 
   for (const item of plan.upserts) {
     const data = {
@@ -178,6 +248,23 @@ export async function syncClassesFromZeffy(now = new Date()): Promise<{
     },
   });
 
+  // One line for the Worker log: which status words Zeffy uses, and how many
+  // dates have a count and a size. No names, no amounts.
+  const dates = Object.values(plan.numbers);
+  console.info(
+    JSON.stringify({
+      zeffyClassNumbers: {
+        statuses: [
+          ...new Set(campaigns.filter((c) => isClassCampaign(c)).map((c) => c.status)),
+        ],
+        dates: dates.length,
+        counted: dates.filter((d) => d.signedUp !== null).length,
+        sized: dates.filter((d) => d.size !== null).length,
+        closed: dates.filter((d) => d.salesClosed).length,
+      },
+    }),
+  );
+
   return {
     created: plan.created,
     updated: plan.updated,
@@ -221,13 +308,22 @@ export async function pushGoogle(now: Date): Promise<ClassSyncCounts["calendar"]
   const rows = await prisma.classSession.findMany({
     where: { source: { in: ["zeffy", "admin"] } },
   });
+  const numbers = await loadNumbers();
   const sessions: CalendarSession[] = rows.map((row) => ({
     id: row.id,
     title: row.title,
     startsAt: row.startsAt.toISOString(),
     endsAt: row.endsAt.toISOString(),
     priceCents: row.priceCents,
-    capacity: row.capacity,
+    capacity: classSeats(
+      {
+        ...row,
+        source: row.source as ClassSource,
+        staffEditedFields: parseFields(row.staffEditedFields),
+      },
+      [],
+      numbers,
+    ).size,
     zeffyUrl: row.zeffyUrl,
     location: row.location,
     source: row.source as ClassSource,

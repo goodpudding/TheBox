@@ -129,9 +129,17 @@ export interface ClassFilters {
 
 export interface ClassSessionView extends ClassSession {
   instructor: Pick<User, "id" | "displayName">;
-  bookedCount: number;
+  /** People signed up. Null when Zeffy's count could not be read. */
+  signedUp: number | null;
+  /** The class size. Null when it is not known: `capacity` is a stand-in then. */
+  size: number | null;
   waitlistCount: number;
-  spotsRemaining: number;
+  /** Null when the size or the count is not known. */
+  spotsRemaining: number | null;
+  /** Zeffy has stopped selling tickets. */
+  salesClosed: boolean;
+  /** "$25, members $20". */
+  priceText: string;
   currentUserBooking?: Booking | null;
 }
 
@@ -292,7 +300,8 @@ export interface ClassSessionInput extends Partial<ClassSession> {
   title: string;
   startsAt: ISODateTime;
   endsAt: ISODateTime;
-  capacity: number;
+  /** Leave it out to keep what is there, or to use the default for a new class. */
+  capacity?: number;
   instructorId: string;
   /**
    * What the class page says about this session, as HTML. Cleaned on save and
