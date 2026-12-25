@@ -129,6 +129,7 @@ test.describe("Makerspace portal critical paths (mock)", () => {
 
   // The makerspace dropped the name "The Box", the waiver included.
   for (const path of [
+    "/",
     "/join",
     "/events",
     "/equipment",

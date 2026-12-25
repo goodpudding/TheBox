@@ -2,7 +2,7 @@
 
 import "temporal-polyfill/global";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   createViewDay,
@@ -18,6 +18,7 @@ import "@schedule-x/theme-default/dist/index.css";
 
 import { useData } from "@/components/providers";
 import { StatusPill } from "@/components/status-pill";
+import { Button } from "@/components/ui/button";
 import {
   addDays,
   noticeDayLabel,
@@ -27,7 +28,7 @@ import {
   type CalendarNotice,
   type NoticeOccurrence,
 } from "@/lib/calendar-notices";
-import { formatDateTime } from "@/lib/format";
+import { classTimeLabel, registerUrl, sessionSeatsLabel } from "@/lib/class-signup";
 import { isStillAhead, upcomingByStart } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,22 @@ type Filter = ClassCategory | "notice" | "all";
 
 /** How far ahead a repeating notice is drawn. */
 const NOTICE_DAYS_AHEAD = 366;
+
+/** Rows in the list before "Show more". */
+const LIST_PAGE = 15;
+
+/**
+ * On a phone the month view is a grid of dots that says nothing about the
+ * classes, so the list comes first there.
+ */
+const PHONE = "(max-width: 639px)";
+const watchPhone = (onChange: () => void) => {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const isPhone = () => window.matchMedia(PHONE).matches;
+const isPhoneOnServer = () => false;
 
 const CATEGORIES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -121,22 +138,13 @@ function toZoned(iso: string) {
   );
 }
 
-/** What the public sees about room in a class. Null when it is not known. */
-function sessionSeatsLabel(session: ClassSessionView): string | null {
-  if (session.salesClosed) return "Sign-ups closed";
-  if (session.spotsRemaining === null) return null;
-  if (session.spotsRemaining > 0) {
-    return `${session.spotsRemaining} spot${session.spotsRemaining === 1 ? "" : "s"} left`;
-  }
-  if (session.waitlistCount > 0) {
-    return `Full · ${session.waitlistCount} on waitlist`;
-  }
-  return "Full · join waitlist";
-}
-
-/** Where to buy a ticket, while there are tickets to buy. */
-function registerUrl(session: ClassSessionView): string | null {
-  return session.salesClosed ? null : (session.zeffyUrl ?? null);
+/**
+ * Whether signing in is a way to a place. Beside a Zeffy button it only
+ * leaves a visitor wondering which of the two to press.
+ */
+function booksHere(session: ClassSessionView): boolean {
+  if (session.salesClosed) return false;
+  return !session.zeffyUrl || session.spotsRemaining === 0;
 }
 
 function toCalendarEvent(session: ClassSessionView): CalendarEvent {
@@ -196,7 +204,10 @@ export function EventsCalendar() {
   const [classes, setClasses] = useState<ClassSessionView[] | null>(null);
   const [notices, setNotices] = useState<CalendarNotice[]>([]);
   const [category, setCategory] = useState<Filter>("all");
-  const [layout, setLayout] = useState<LayoutMode>("calendar");
+  const [chosenLayout, setLayout] = useState<LayoutMode | null>(null);
+  const phone = useSyncExternalStore(watchPhone, isPhone, isPhoneOnServer);
+  const layout = chosenLayout ?? (phone ? "list" : "calendar");
+  const [listLength, setListLength] = useState(LIST_PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
   const isStaff = currentUser?.role === "staff" || currentUser?.role === "admin";
@@ -292,6 +303,16 @@ export function EventsCalendar() {
     ]);
   }, [calendar, filtered, occurrences]);
 
+  // A filter that would come up empty is a dead end, so it is left out.
+  const filters = CATEGORIES.filter(
+    (c) =>
+      c.id === "all" ||
+      c.id === category ||
+      (c.id === "notice"
+        ? notices.length > 0
+        : classes?.some((session) => session.category === c.id)),
+  );
+
   const selected = classes?.find((c) => c.id === selectedId) ?? null;
   const selectedNotice = occurrences.find((row) => row.id === selectedId) ?? null;
 
@@ -313,11 +334,14 @@ export function EventsCalendar() {
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map((c) => (
+          {filters.map((c) => (
             <button
               key={c.id}
               type="button"
-              onClick={() => setCategory(c.id)}
+              onClick={() => {
+                setCategory(c.id);
+                setListLength(LIST_PAGE);
+              }}
               className={cn(
                 "font-display rounded-full px-4 py-2 text-sm font-medium transition-colors",
                 category === c.id
@@ -405,7 +429,7 @@ export function EventsCalendar() {
                 {selected.title}
               </h3>
               <p className="mt-2 text-secondary">
-                {[selected.location, selected.priceText, sessionSeatsLabel(selected)]
+                {[classTimeLabel(selected.startsAt, selected.endsAt), selected.location, selected.priceText, sessionSeatsLabel(selected)]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -417,7 +441,7 @@ export function EventsCalendar() {
                     rel="noopener noreferrer"
                     className="font-display inline-flex h-11 items-center rounded-full bg-button px-5 text-sm font-semibold text-white hover:bg-button-hover"
                   >
-                    Register
+                    Sign up
                   </a>
                 ) : null}
                 {currentUser ? (
@@ -427,7 +451,7 @@ export function EventsCalendar() {
                   >
                     Member details
                   </Link>
-                ) : selected.salesClosed ? null : (
+                ) : !booksHere(selected) ? null : (
                   <Link
                     href="/login"
                     className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
@@ -454,8 +478,7 @@ export function EventsCalendar() {
             </aside>
           ) : (
             <p className="text-sm text-secondary">
-              Click an event for details and registration. Use Month, Week, Day,
-              or List in the calendar toolbar.
+              Pick a class on the calendar to see its details and sign up.
             </p>
           )}
         </>
@@ -468,8 +491,9 @@ export function EventsCalendar() {
           .
         </p>
       ) : (
+        <>
         <ul className="divide-y divide-border border-y border-border">
-          {listRows.map(({ session, occurrence }) => occurrence ? (
+          {listRows.slice(0, listLength).map(({ session, occurrence }) => occurrence ? (
             <li key={occurrence.id} className="py-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -512,7 +536,7 @@ export function EventsCalendar() {
                     {session.title}
                   </button>
                   <p className="mt-1 text-sm text-secondary">
-                    {formatDateTime(session.startsAt)}
+                    {classTimeLabel(session.startsAt, session.endsAt)}
                     {session.location ? ` · ${session.location}` : ""}
                   </p>
                 </div>
@@ -524,16 +548,18 @@ export function EventsCalendar() {
                 <span>{session.priceText}</span>
                 {sessionSeatsLabel(session) ? <span>{sessionSeatsLabel(session)}</span> : null}
               </div>
-              <div className="mt-4 flex flex-wrap gap-4">
+              <div className="mt-4 flex flex-wrap items-center gap-4">
                 {registerUrl(session) ? (
-                  <a
-                    href={registerUrl(session)!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-display text-sm font-semibold text-primary-text hover:underline"
-                  >
-                    Register on Zeffy →
-                  </a>
+                  <Button asChild>
+                    <a
+                      href={registerUrl(session)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Sign up for ${session.title}, ${classTimeLabel(session.startsAt, session.endsAt)}`}
+                    >
+                      Sign up
+                    </a>
+                  </Button>
                 ) : null}
                 {currentUser ? (
                   <Link
@@ -542,7 +568,7 @@ export function EventsCalendar() {
                   >
                     Member details →
                   </Link>
-                ) : session.salesClosed ? null : (
+                ) : !booksHere(session) ? null : (
                   <Link
                     href="/login"
                     className="font-display text-sm font-semibold text-brown hover:underline"
@@ -554,6 +580,16 @@ export function EventsCalendar() {
             </li>
           ))}
         </ul>
+        {listRows.length > listLength ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setListLength((n) => n + LIST_PAGE)}
+          >
+            Show more
+          </Button>
+        ) : null}
+        </>
       )}
     </div>
   );

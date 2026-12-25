@@ -246,7 +246,14 @@ import {
   checkedCalendarNotice,
   type CalendarNotice,
   type CalendarNoticeInput,
+  shopDay,
 } from "../calendar-notices";
+import {
+  checkedHomePromotion,
+  isPublicPromotion,
+  type HomePromotion,
+  type HomePromotionInput,
+} from "../home-promotions";
 
 const TZ = "America/Los_Angeles";
 
@@ -612,6 +619,7 @@ export class MockDataProvider implements DataProvider {
     this.state.videoWatches ??= [];
     this.state.people ??= [];
     this.state.calendarNotices ??= [];
+    this.state.homePromotions ??= [];
     this.state.bounties ??= [];
     this.state.creditLedgerEntries ??= [];
     this.state.inventoryAreas ??= [];
@@ -5903,6 +5911,64 @@ export class MockDataProvider implements DataProvider {
 
   async adminDeleteCalendarNotice(id: string): Promise<void> {
     this.state.calendarNotices = this.state.calendarNotices.filter((n) => n.id !== id);
+  }
+
+  async listHomePromotions(): Promise<HomePromotion[]> {
+    const today = shopDay(Date.now());
+    return (await this.adminListHomePromotions()).filter((p) => isPublicPromotion(p, today));
+  }
+
+  async adminListHomePromotions(): Promise<HomePromotion[]> {
+    return [...this.state.homePromotions].sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  async adminSaveHomePromotion(input: HomePromotionInput): Promise<HomePromotion> {
+    const now = this.now();
+    const fields = {
+      ...checkedHomePromotion(input),
+      imageSrc: input.imageSrc?.trim() ? pictureAddress(input.imageSrc) : "",
+    };
+    const existing = input.id
+      ? this.state.homePromotions.find((p) => p.id === input.id)
+      : undefined;
+    if (input.id && !existing) throw new Error("That promotion is no longer there.");
+    if (existing) {
+      Object.assign(existing, fields, {
+        published: input.published ?? existing.published,
+        updatedAt: now,
+      });
+      return { ...existing };
+    }
+    const promotion: HomePromotion = {
+      id: this.id("promo"),
+      ...fields,
+      // A new one goes first: it is usually the news.
+      sortOrder: this.state.homePromotions.reduce((min, p) => Math.min(min, p.sortOrder), 20) - 10,
+      published: input.published ?? true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.homePromotions.push(promotion);
+    return { ...promotion };
+  }
+
+  async adminMoveHomePromotion(id: string, by: -1 | 1): Promise<void> {
+    const rows = await this.adminListHomePromotions();
+    const from = rows.findIndex((p) => p.id === id);
+    if (from === -1) throw new Error("That promotion is no longer there.");
+    const other = rows[from + (by < 0 ? -1 : 1)];
+    if (!other) return;
+    const moved = rows[from]!;
+    // Two rows only ever share a number after two people add one at once.
+    if (moved.sortOrder === other.sortOrder) {
+      moved.sortOrder += by < 0 ? -1 : 1;
+      return;
+    }
+    [moved.sortOrder, other.sortOrder] = [other.sortOrder, moved.sortOrder];
+  }
+
+  async adminDeleteHomePromotion(id: string): Promise<void> {
+    this.state.homePromotions = this.state.homePromotions.filter((p) => p.id !== id);
   }
 
   async adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem> {

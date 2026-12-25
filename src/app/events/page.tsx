@@ -56,9 +56,10 @@ export default function EventsPage() {
           <h2 className="mt-2 font-display text-xl font-semibold text-brown">
             {saleTitle}
           </h2>
+          {/* Left out on a phone so the classes come sooner. /sale has it all. */}
           <TextBlock
             slug="events-sale-banner"
-            className="mt-3 max-w-2xl text-sm text-secondary leading-relaxed"
+            className="mt-3 hidden max-w-2xl text-sm text-secondary leading-relaxed sm:block"
           />
           <div className="mt-5 flex flex-wrap gap-3">
             <Button asChild>
@@ -71,7 +72,11 @@ export default function EventsPage() {
         </section>
       ) : null}
 
-      <section className="mt-10 rounded-[1.75rem] border border-primary/30 bg-primary/10 px-5 py-6 sm:px-7">
+      <div className="mt-10">
+        <EventsCalendar />
+      </div>
+
+      <section className="mt-14 rounded-[1.75rem] border border-primary/30 bg-primary/10 px-5 py-6 sm:px-7">
         <p className="eyebrow">Want a class that isn’t scheduled yet?</p>
         <h2 className="mt-2 font-display text-xl font-semibold text-brown">
           Suggest one — or join an interest list
@@ -119,10 +124,6 @@ export default function EventsPage() {
           </Button>
         </div>
       </section>
-
-      <div className="mt-10">
-        <EventsCalendar />
-      </div>
 
       <p className="mt-12 max-w-2xl text-sm text-secondary leading-relaxed">
         {currentUser ? (

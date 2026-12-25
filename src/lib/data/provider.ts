@@ -1,4 +1,5 @@
 import type { CalendarNotice, CalendarNoticeInput } from "@/lib/calendar-notices";
+import type { HomePromotion, HomePromotionInput } from "@/lib/home-promotions";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type {
   WishlistFundraising,
@@ -1414,6 +1415,15 @@ export interface DataProvider {
   adminListCalendarNotices(): Promise<CalendarNotice[]>;
   adminSaveCalendarNotice(input: CalendarNoticeInput): Promise<CalendarNotice>;
   adminDeleteCalendarNotice(id: string): Promise<void>;
+
+  /** Featured cards on the home page that are up today, first one first. */
+  listHomePromotions(): Promise<HomePromotion[]>;
+  /** The same list with the hidden, coming and past ones. */
+  adminListHomePromotions(): Promise<HomePromotion[]>;
+  adminSaveHomePromotion(input: HomePromotionInput): Promise<HomePromotion>;
+  /** Swaps a card with the one before it (-1) or after it (1). */
+  adminMoveHomePromotion(id: string, by: -1 | 1): Promise<void>;
+  adminDeleteHomePromotion(id: string): Promise<void>;
 
   adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem>;
   adminDeleteWishlistItem(id: string): Promise<void>;

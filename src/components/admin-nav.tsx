@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/admin/certifications", label: "Certifications" },
   { href: "/admin/classes", label: "Classes" },
   { href: "/admin/notices", label: "Calendar events" },
+  { href: "/admin/promotions", label: "Promotions" },
   { href: "/admin/interest", label: "Interest" },
   { href: "/admin/reservations", label: "Reservations" },
   { href: "/admin/learn", label: "Learn" },

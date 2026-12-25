@@ -151,7 +151,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <BrandMark
-          href={currentUser ? "/dashboard" : "/join"}
+          href={currentUser ? "/dashboard" : "/"}
           compact
           className="shrink-0"
         />
