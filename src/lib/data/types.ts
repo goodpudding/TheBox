@@ -2,6 +2,7 @@ import type { ZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
 import type { WishlistFundraising } from "./fundraising";
 import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { HomePromotion } from "@/lib/home-promotions";
+import type { MemberClassCode } from "@/lib/member-class-code";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type { RateCard } from "@/lib/rate-card";
 
@@ -113,6 +114,7 @@ export type AuditAction =
   | "member_created"
   | "rate_card_changed"
   | "opening_hours_changed"
+  | "member_class_code_changed"
   | "volunteer_role_saved"
   | "badge_registered"
   | "badge_deactivated"
@@ -1087,6 +1089,8 @@ export interface MockFixtureBundle {
   rateCard: RateCard;
   /** The week the shop is open. Edited under Admin → Settings. */
   openingHours: OpeningHours;
+  /** The class discount code for members. Never sent to anyone else. See src/lib/member-class-code.ts. */
+  memberClassCode: MemberClassCode;
   bounties: Bounty[];
   wishlistZones: WishlistZone[];
   wishlistItems: WishlistItem[];

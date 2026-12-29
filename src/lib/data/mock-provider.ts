@@ -254,6 +254,12 @@ import {
   type HomePromotion,
   type HomePromotionInput,
 } from "../home-promotions";
+import {
+  checkedMemberClassCode,
+  mayHaveMemberClassCode,
+  normalizeMemberClassCode,
+  type MemberClassCode,
+} from "../member-class-code";
 
 const TZ = "America/Los_Angeles";
 
@@ -620,6 +626,7 @@ export class MockDataProvider implements DataProvider {
     this.state.people ??= [];
     this.state.calendarNotices ??= [];
     this.state.homePromotions ??= [];
+    this.state.memberClassCode = normalizeMemberClassCode(this.state.memberClassCode);
     this.state.bounties ??= [];
     this.state.creditLedgerEntries ??= [];
     this.state.inventoryAreas ??= [];
@@ -6080,6 +6087,35 @@ export class MockDataProvider implements DataProvider {
       metadata: changes,
     });
     return after.map((day) => (day ? { ...day } : null));
+  }
+
+  async getMemberClassCode(): Promise<string | null> {
+    // Who is asking comes from the session, never from the request.
+    if (!mayHaveMemberClassCode(await this.getCurrentUser(), Date.now())) return null;
+    return this.state.memberClassCode.code || null;
+  }
+
+  async adminGetMemberClassCode(): Promise<MemberClassCode> {
+    this.requireStaffActor();
+    return { ...this.state.memberClassCode };
+  }
+
+  async adminSaveMemberClassCode(input: string): Promise<MemberClassCode> {
+    const staff = this.requireStaffActor();
+    // Throws on a code that will not do, before anything is changed.
+    const code = checkedMemberClassCode(input);
+    const before = this.state.memberClassCode;
+    if (code === before.code) return { ...before };
+    this.state.memberClassCode = { code, updatedAt: this.now() };
+    this.pushAudit({
+      action: "member_class_code_changed",
+      actorId: staff.id,
+      entityType: "member_class_code",
+      entityId: "default",
+      // The code itself stays out of the audit trail.
+      metadata: { set: code !== "" },
+    });
+    return { ...this.state.memberClassCode };
   }
 
   async getSiteInfo(): Promise<SiteInfo> {

@@ -2,6 +2,7 @@ import type { MockFixtureBundle } from "./types";
 import { billingFor, inferCreditGrantCents } from "../credits";
 import { FIRST_CALENDAR_NOTICES } from "../calendar-notices";
 import { FIRST_HOME_PROMOTIONS } from "@/lib/home-promotions";
+import { NO_MEMBER_CLASS_CODE } from "../member-class-code";
 import { DEFAULT_OPENING_HOURS } from "../opening-hours";
 import { normalizeZeffyClassNumbers } from "../zeffy-class-numbers";
 import { DEFAULT_RATE_CARD } from "../rate-card";
@@ -289,6 +290,7 @@ export function loadFixtures(): MockFixtureBundle {
     siteInfo: { ...DEFAULT_SITE_INFO },
     rateCard: { ...DEFAULT_RATE_CARD },
     openingHours: DEFAULT_OPENING_HOURS.map((day) => (day ? { ...day } : null)),
+    memberClassCode: { ...NO_MEMBER_CLASS_CODE },
     bounties: bounties as MockFixtureBundle["bounties"],
     wishlistZones: wishlistZones as MockFixtureBundle["wishlistZones"],
     wishlistItems: wishlistItems as MockFixtureBundle["wishlistItems"],

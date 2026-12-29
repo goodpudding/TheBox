@@ -203,6 +203,11 @@ export const RPC_RULES = {
   adminSaveRateCard: { access: "staff", arg: -1 },
   getOpeningHours: { access: "public", arg: -1 },
   adminSaveOpeningHours: { access: "staff", arg: -1 },
+  // Any signed-in person reaches this; the provider answers null unless the
+  // session's own account is an active member.
+  getMemberClassCode: { access: "user", arg: -1 },
+  adminGetMemberClassCode: { access: "staff", arg: -1 },
+  adminSaveMemberClassCode: { access: "staff", arg: -1 },
   getSiteInfo: { access: "public", arg: -1 },
   adminSaveSiteInfo: { access: "staff", arg: -1 },
   adminListVolunteerRoles: { access: "staff", arg: -1 },
