@@ -8,6 +8,9 @@ type EmailEnv = {
   AUTH_EMAIL_FROM?: string;
 };
 
+const DEFAULT_FROM = "Discover Burien Makerspace <hello@discoverburienmakerspace.com>";
+const LOCAL_SMTP = "smtp://127.0.0.1:1025";
+
 /**
  * Magic-link email transport.
  * - Production (Cloudflare Workers): Resend over HTTPS. Set AUTH_RESEND_KEY.
@@ -19,9 +22,7 @@ type EmailEnv = {
 export function emailProvider(env: EmailEnv): EmailConfig {
   // The sender has to be on a domain the mail service has verified, so this
   // is not the makerspace's Gmail contact address.
-  const from =
-    env.AUTH_EMAIL_FROM ??
-    "Discover Burien Makerspace <hello@discoverburienmakerspace.com>";
+  const from = env.AUTH_EMAIL_FROM ?? DEFAULT_FROM;
   if (env.AUTH_RESEND_KEY) {
     return Resend({
       id: "email",
@@ -30,7 +31,7 @@ export function emailProvider(env: EmailEnv): EmailConfig {
       normalizeIdentifier: normalizeSignInEmail,
     });
   }
-  return localSmtp(env.AUTH_EMAIL_SERVER ?? "smtp://127.0.0.1:1025", from);
+  return localSmtp(env.AUTH_EMAIL_SERVER ?? LOCAL_SMTP, from);
 }
 
 /**
@@ -69,4 +70,39 @@ function localSmtp(server: string, from: string): EmailConfig {
       throw new Error("Sign-in email is not configured: set AUTH_RESEND_KEY.");
     },
   };
+}
+
+/**
+ * Send one email the site words itself, over the same transports and from the
+ * same address as the sign-in links above. Throws when it was not accepted;
+ * the error never holds the email's text, which can carry a sign-in link.
+ */
+export async function sendMail(
+  mail: { to: string; subject: string; text: string; html: string; replyTo?: string },
+  env: EmailEnv = {
+    AUTH_RESEND_KEY: process.env.AUTH_RESEND_KEY,
+    AUTH_EMAIL_SERVER: process.env.AUTH_EMAIL_SERVER,
+    AUTH_EMAIL_FROM: process.env.AUTH_EMAIL_FROM,
+  },
+): Promise<void> {
+  const from = env.AUTH_EMAIL_FROM ?? DEFAULT_FROM;
+  if (env.AUTH_RESEND_KEY) {
+    const { replyTo, ...rest } = mail;
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.AUTH_RESEND_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from, ...rest, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    });
+    if (!res.ok) throw new Error(`Resend refused the email (${res.status})`);
+    return;
+  }
+  if (process.env.NODE_ENV !== "production") {
+    const { createTransport } = await import("nodemailer");
+    await createTransport(env.AUTH_EMAIL_SERVER ?? LOCAL_SMTP).sendMail({ from, ...mail });
+    return;
+  }
+  throw new Error("Email is not configured: set AUTH_RESEND_KEY.");
 }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useData } from "@/components/providers";
 import { isLiveDataMode } from "@/lib/data/mode";
 import type { OnboardingState } from "@/lib/data";
+import { isStaffRole } from "@/lib/data/access";
 
 const ONBOARDING_PREFIX = "/onboarding";
 
@@ -15,15 +16,21 @@ function stepPath(step: NonNullable<OnboardingState["nextStep"]>) {
   return `${ONBOARDING_PREFIX}/${step}`;
 }
 
+/**
+ * Staff and admins are let through before they finish onboarding: some help
+ * run the shop and never use a machine. The dashboard still asks them for the
+ * waiver, and no machine or reservation opens without it.
+ */
 export function MemberGate({
   children,
-  requireOnboardingComplete = true,
+  requireOnboardingComplete: forMembers = true,
 }: {
   children: ReactNode;
   /** When false, allow incomplete onboarding (for onboarding pages themselves). */
   requireOnboardingComplete?: boolean;
 }) {
   const { provider, currentUser, userError, revision, sessionResolved } = useData();
+  const requireOnboardingComplete = forMembers && !isStaffRole(currentUser);
   const router = useRouter();
   const pathname = usePathname();
   const live = isLiveDataMode();
