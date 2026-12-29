@@ -30,8 +30,8 @@ test.describe("Admin → Members, Add a person", () => {
 
     // Pat has no profile, waiver or expectations on file. A member in that
     // state is sent to onboarding; an admin gets the page they asked for.
+    await form.getByRole("button", { name: "Close" }).click();
     await switchUser(page, "Pat Rivera");
-    await page.getByRole("link", { name: "Admin", exact: true }).click();
     await expect(page.getByRole("button", { name: "Add a person" })).toBeVisible();
     await page.getByRole("banner").getByRole("link", { name: "Discover Burien" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Pat");
