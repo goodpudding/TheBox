@@ -3401,6 +3401,14 @@ export class MockDataProvider implements DataProvider {
 
   async adminCreateMember(input: NewMemberInput): Promise<User> {
     const staff = this.requireStaffActor();
+    // The same rule as changing a role on someone who already has an account.
+    if ((input.role !== undefined || input.status !== undefined) && staff.role !== "admin") {
+      throw new Error("Only an admin can choose a role or make an account active.");
+    }
+    const role = input.role ?? "member";
+    if (!MEMBER_ROLES.includes(role)) throw new Error("Unknown role.");
+    const status = input.status ?? "pending";
+    if (status !== "active" && status !== "pending") throw new Error("Unknown status.");
     const firstName = requiredText(input.firstName, "First name", NAME_MAX);
     const lastName = optionalText(input.lastName, "Last name", NAME_MAX) ?? "";
     let email: string;
@@ -3413,7 +3421,7 @@ export class MockDataProvider implements DataProvider {
     const existing = this.state.users.find((u) => u.email.toLowerCase() === email);
     if (existing) {
       throw new Error(
-        `That email already belongs to ${existing.displayName}. Open their page to redeem the card for them.`,
+        `That email already belongs to ${existing.displayName}. Find them in Members and use their page.`,
       );
     }
     const now = this.now();
@@ -3423,9 +3431,10 @@ export class MockDataProvider implements DataProvider {
       firstName,
       lastName,
       displayName: `${firstName} ${lastName}`.trim(),
-      // What a first sign-in makes: a member who has not joined or onboarded.
-      role: "member",
-      status: "pending",
+      // Unless an admin chose otherwise, what a first sign-in makes: a member
+      // who has not joined or onboarded.
+      role,
+      status,
       tier: null,
       shopAccess: false,
       isTeacher: false,
@@ -3440,8 +3449,18 @@ export class MockDataProvider implements DataProvider {
       subjectUserId: user.id,
       entityType: "User",
       entityId: user.id,
-      metadata: { via: "staff" },
+      metadata: { via: "staff", status },
     });
+    if (role !== "member") {
+      this.pushAudit({
+        action: "member_role_changed",
+        actorId: staff.id,
+        subjectUserId: user.id,
+        entityType: "User",
+        entityId: user.id,
+        metadata: { from: "member", to: role },
+      });
+    }
     return user;
   }
 

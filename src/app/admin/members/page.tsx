@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
+import { AddPersonForm } from "@/components/admin/add-person-form";
 import { PendingCheckoffQueue } from "@/components/pending-checkoff-queue";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
@@ -22,7 +23,7 @@ function statusTone(
 }
 
 export default function AdminMembersPage() {
-  const { provider, revision } = useData();
+  const { provider, revision, currentUser } = useData();
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState<{
     query: string;
@@ -67,6 +68,8 @@ export default function AdminMembersPage() {
           allowInlineCheckoff
         />
       </section>
+
+      {currentUser?.role === "admin" ? <AddPersonForm /> : null}
 
       <div className="max-w-md space-y-2">
         <Label htmlFor="member-search">Search</Label>
