@@ -223,8 +223,11 @@ export function catalogFromMembershipCampaigns(
     });
   }
 
+  // The page behind "Pay & join". An add-on is bought on top of a membership,
+  // so its page only counts when Zeffy has nothing else to sell.
+  const sold = products.filter((p) => p.zeffyUrl);
   const primaryUrl =
-    products.find((p) => p.zeffyUrl)?.zeffyUrl ??
+    (sold.find((p) => !p.isAddOn) ?? sold[0])?.zeffyUrl ??
     listed.find((c) => c.status === "active" && c.url)?.url ??
     null;
 

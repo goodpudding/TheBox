@@ -95,6 +95,22 @@ describe("Zeffy membership catalog", () => {
     expect(catalog.primaryUrl).toBe(lampCampaign.url);
   });
 
+  it("sends Pay & join to the memberships, not to an add-on that Zeffy lists first", () => {
+    const household: ZeffyCampaign = {
+      ...lampCampaign,
+      id: "household",
+      title: "Household Add-on",
+      url: "https://www.zeffy.com/ticketing/household-add-on",
+      rates: [
+        { ...lampCampaign.rates![0], id: "household-rate", title: "Household Add-on", amount: 2000 },
+      ],
+    };
+    expect(catalogFromMembershipCampaigns([household, lampCampaign]).primaryUrl).toBe(
+      lampCampaign.url,
+    );
+    expect(catalogFromMembershipCampaigns([household]).primaryUrl).toBe(household.url);
+  });
+
   it("strips HTML from Zeffy descriptions", () => {
     expect(stripHtml("<p>Plus $50 worth of machine credit</p>")).toBe(
       "Plus $50 worth of machine credit",
