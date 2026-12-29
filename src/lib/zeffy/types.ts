@@ -55,6 +55,10 @@ export interface ZeffyPayment {
   recurring?: ZeffyRecurring | null;
   contact?: string | null;
   refund_status?: "none" | "partial" | "full";
+  /** Set when the buyer's bank has disputed the payment. */
+  dispute?: unknown;
+  /** `manual` and `imported` were entered by staff, not bought. */
+  type?: "online" | "manual" | "imported";
 }
 
 export interface ZeffyRate {

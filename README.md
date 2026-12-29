@@ -126,6 +126,16 @@ Then use **Archive CSV-imported sessions** so the public classes page only shows
 
 `SYNC_SECRET` lets a caller `POST /api/sync/zeffy` without a staff session. The cron calls the sync directly and does not need it.
 
+### Members who pay on Zeffy
+
+The same hourly run gives everyone with a running Zeffy membership an active account (`src/lib/sync/zeffy-members.ts`). It backs up the payment webhook. **Sync from Zeffy now** runs it too and says how many people were added or updated.
+
+- One account per email. The newest running payment sets the plan, and each payment counts once.
+- Left out: unpaid, refunded or disputed payments, add-ons, gifts, memberships whose time is up, and any whose end Zeffy does not give.
+- Payments staff typed in or imported on Zeffy are left out too, because the API has no end date for them. Add those people under Admin → Members and set **Membership ends on**.
+- Suspended, staff and admin accounts are never touched. Neither is one whose status, plan or end date staff changed after the payment.
+- It ends no membership and sends no email. Someone who stops paying on Zeffy stays active until staff change them.
+
 ### Class sign-ups, sizes and prices
 
 The hourly sync counts sign-ups from Zeffy's sales and keeps them in one `SiteRecord` row, `zeffyClassNumbers:default`: a count, a size, the prices and whether sales are closed for each date. It stores no names. The rules are in `src/lib/zeffy-class-numbers.ts`.

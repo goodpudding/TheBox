@@ -555,6 +555,43 @@ describe("payments applied by the system", () => {
     });
     expect(again.status).toBe("duplicate");
   });
+
+  it("the hourly check saves a paying member once, and a later run changes nothing", async () => {
+    await seedDatabase();
+    const { createPrismaDataProvider } = await import("./prisma-provider");
+    const { syncZeffyMembersWith } = await import("@/lib/sync/zeffy-members");
+    const now = new Date("2026-11-01T12:00:00Z");
+    const deps = {
+      listCampaigns: async () => [],
+      getCampaign: async () => {
+        throw new Error("not needed");
+      },
+      listPayments: async () => [
+        {
+          ...(payment as object),
+          created: Math.floor(now.getTime() / 1000) - 86_400,
+          items: [
+            { id: "i1", type: "ticket", amount: 4000, rate_id: "r1", rate_title: "Maker – Monthly" },
+          ],
+        } as never,
+      ],
+      openProvider: () => createPrismaDataProvider(null, { fresh: true }),
+    };
+    const people = () =>
+      [...table("user").values()].filter((u) => u.email === "new.member@example.org");
+
+    expect(await syncZeffyMembersWith(deps, now)).toMatchObject({ added: 1, failed: 0 });
+    expect(people()).toMatchObject([{ status: "active", tier: "maker", role: "member" }]);
+
+    calls.length = 0;
+    expect(await syncZeffyMembersWith(deps, now)).toMatchObject({
+      added: 0,
+      updated: 0,
+      leftOut: { already_counted: 1 },
+    });
+    expect(calls.filter((c) => c.method !== "findMany" && c.method !== "findUnique")).toEqual([]);
+    expect(people()).toHaveLength(1);
+  });
 });
 
 describe("lists that have no table of their own", () => {
