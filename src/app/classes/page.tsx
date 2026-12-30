@@ -5,7 +5,10 @@ import Link from "next/link";
 import { MemberGate } from "@/components/member-gate";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
+import { EventCover } from "@/components/event-photos";
 import { useData } from "@/components/providers";
+import { useEventPhotos } from "@/components/use-event-photos";
+import { classPhotoKey } from "@/lib/event-photos";
 import { formatDateTime } from "@/lib/format";
 import type { ClassCategory, ClassSessionView } from "@/lib/data";
 
@@ -57,6 +60,8 @@ function ClassesBody() {
   const [classes, setClasses] = useState<ClassSessionView[] | null>(null);
   const [category, setCategory] = useState<ClassCategory | "all">("all");
   const [error, setError] = useState<string | null>(null);
+
+  const photos = useEventPhotos();
 
   useEffect(() => {
     let cancelled = false;
@@ -152,7 +157,13 @@ function ClassesBody() {
                   : "Full · join waitlist";
 
             return (
-              <li key={session.id} className="py-6">
+              <li key={session.id} className="py-6 sm:flex sm:gap-6">
+                <EventCover
+                  photos={photos.get(classPhotoKey(session))}
+                  title={session.title}
+                  className="mb-4 w-full sm:mb-0 sm:w-48 sm:shrink-0 sm:self-start"
+                />
+                <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Link
@@ -192,6 +203,7 @@ function ClassesBody() {
                     View details →
                   </Link>
                 </p>
+                </div>
               </li>
             );
           })}

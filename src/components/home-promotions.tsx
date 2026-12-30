@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { noticePhotoKey, type EventPhotoMap } from "@/lib/event-photos";
 import type { HomePromotion, PromotionLink, PromotionState } from "@/lib/home-promotions";
 import { cn } from "@/lib/utils";
 
@@ -36,24 +37,43 @@ function details(link: PromotionLink): string {
   return [link.price, link.seats].filter(Boolean).join(" · ");
 }
 
+/**
+ * The picture staff chose for the card. Without one, the cover photo of the
+ * class or event it promotes.
+ */
+function pictureFor(
+  promotion: HomePromotion,
+  state: PromotionState,
+  photos: EventPhotoMap,
+): { src: string; alt: string } | null {
+  if (promotion.imageSrc) return { src: promotion.imageSrc, alt: promotion.imageAlt };
+  if (promotion.target === "page") return null;
+  for (const link of state.links) {
+    const key = promotion.target === "event" ? noticePhotoKey(link.key) : link.key;
+    const cover = photos.get(key)?.[0];
+    if (cover) return { src: cover.cardSrc, alt: cover.alt || link.title };
+  }
+  return null;
+}
+
 /** The picture, or the date drawn large when the promotion has none. */
 function PromotionVisual({
-  promotion,
+  picture,
   state,
 }: {
-  promotion: HomePromotion;
+  picture: { src: string; alt: string } | null;
   state: PromotionState;
 }) {
-  if (promotion.imageSrc) {
+  if (picture) {
     return (
       <div className="relative aspect-[2/1] w-full shrink-0 overflow-hidden bg-brown/10">
         <Image
-          src={promotion.imageSrc}
-          alt={promotion.imageAlt}
+          src={picture.src}
+          alt={picture.alt}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           // Uploaded photos and outside addresses are shown as they are.
-          unoptimized={!promotion.imageSrc.startsWith("/images/")}
+          unoptimized={!picture.src.startsWith("/images/")}
           className="object-cover object-center"
         />
       </div>
@@ -84,11 +104,14 @@ function PromotionVisual({
 function PromotionCard({
   promotion,
   state,
+  photos,
 }: {
   promotion: HomePromotion;
   state: PromotionState;
+  photos: EventPhotoMap;
 }) {
   const { links } = state;
+  const picture = pictureFor(promotion, state, photos);
   const label =
     promotion.buttonLabel || (promotion.target === "class" ? "Sign up" : "See details");
   const only = links.length === 1 ? links[0]! : null;
@@ -97,10 +120,10 @@ function PromotionCard({
       className={cn(
         "flex overflow-hidden rounded-[1.5rem] border border-border bg-surface sm:flex-col",
         // A picture needs the width. The date tile sits beside the words.
-        promotion.imageSrc && "flex-col",
+        picture && "flex-col",
       )}
     >
-      <PromotionVisual promotion={promotion} state={state} />
+      <PromotionVisual picture={picture} state={state} />
       <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-6">
         <h2 className="font-display text-lg font-semibold leading-snug text-brown sm:text-xl">
           {promotion.title}
@@ -146,8 +169,10 @@ function PromotionCard({
  */
 export function HomePromotionCards({
   rows,
+  photos,
 }: {
   rows: { promotion: HomePromotion; state: PromotionState }[];
+  photos: EventPhotoMap;
 }) {
   if (rows.length === 0) return null;
   return (
@@ -160,7 +185,7 @@ export function HomePromotionCards({
       )}
     >
       {rows.map(({ promotion, state }) => (
-        <PromotionCard key={promotion.id} promotion={promotion} state={state} />
+        <PromotionCard key={promotion.id} promotion={promotion} state={state} photos={photos} />
       ))}
     </ul>
   );

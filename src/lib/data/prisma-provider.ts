@@ -6,6 +6,7 @@ import { normalizeMemberClassCode } from "../member-class-code";
 import { normalizeOpeningHours } from "../opening-hours";
 import { normalizeRateCard } from "../rate-card";
 import { normalizeZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
+import { normalizeZeffyPhotos } from "@/lib/zeffy-photos";
 import { normalizeWishlistFundraising } from "./fundraising";
 import {
   CODE_ALREADY_USED,
@@ -1002,6 +1003,7 @@ export async function loadBundleFromPrisma(): Promise<MockFixtureBundle> {
     projects: siteRecords.list("projects"),
     calendarNotices: siteRecords.list("calendarNotices"),
     homePromotions: siteRecords.list("homePromotions"),
+    eventPhotos: siteRecords.list("eventPhotos"),
     // A missing or damaged field takes its default, one field at a time.
     rateCard: normalizeRateCard(siteRecords.single("rateCard")),
     // A missing or damaged day takes its default, one day at a time.
@@ -1144,6 +1146,7 @@ export async function loadBundleFromPrisma(): Promise<MockFixtureBundle> {
       siteRecords.single("wishlistFundraising"),
     ),
     zeffyClassNumbers: normalizeZeffyClassNumbers(siteRecords.single("zeffyClassNumbers")),
+    zeffyPhotos: normalizeZeffyPhotos(siteRecords.single("zeffyPhotos")),
     wishlistPurchaseReports: siteRecords.list("wishlistPurchaseReports"),
   };
 }

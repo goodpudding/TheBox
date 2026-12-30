@@ -109,6 +109,7 @@ export const RECORD_KEYS = [
   "projects",
   "calendarNotices",
   "homePromotions",
+  "eventPhotos",
 ] as const;
 
 export type RecordKey = (typeof RECORD_KEYS)[number];
@@ -121,6 +122,7 @@ export const RECORD_SINGLETONS = [
   "memberClassCode",
   "wishlistFundraising",
   "zeffyClassNumbers",
+  "zeffyPhotos",
 ] as const;
 
 export type RecordSingleton = (typeof RECORD_SINGLETONS)[number];

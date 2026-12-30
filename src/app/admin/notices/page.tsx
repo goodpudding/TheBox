@@ -3,8 +3,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminNotice } from "@/components/admin/admin-notice";
+import { EventPhotosField } from "@/components/admin/event-photos-field";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
+import { useEventPhotos } from "@/components/use-event-photos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +22,7 @@ import {
   type CalendarNotice,
   type NoticeRepeat,
 } from "@/lib/calendar-notices";
+import { noticePhotoKey, type EventPhoto } from "@/lib/event-photos";
 import { useNow } from "@/lib/use-now";
 
 type Draft = {
@@ -34,6 +37,8 @@ type Draft = {
   until: string;
   skip: string[];
   published: boolean;
+  /** Null until staff change them, so saving leaves the stored ones alone. */
+  photos: EventPhoto[] | null;
 };
 
 /** How many coming dates of a repeating event staff can take off one by one. */
@@ -50,6 +55,7 @@ const blank = (): Draft => ({
   until: "",
   skip: [],
   published: true,
+  photos: null,
 });
 
 const toDraft = (n: CalendarNotice): Draft => ({
@@ -64,6 +70,7 @@ const toDraft = (n: CalendarNotice): Draft => ({
   until: n.until ?? "",
   skip: n.skip ?? [],
   published: n.published,
+  photos: null,
 });
 
 const selectClass =
@@ -76,6 +83,8 @@ export default function AdminNoticesPage() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const storedPhotos = useEventPhotos({ admin: true });
   const now = useNow();
 
   useEffect(() => {
@@ -115,7 +124,13 @@ export default function AdminNoticesPage() {
     setPending(true);
     setError(null);
     try {
-      const saved = await provider.adminSaveCalendarNotice(draft);
+      const { photos, ...notice } = draft;
+      const saved = await provider.adminSaveCalendarNotice(notice);
+      if (photos) {
+        // If the photos fail, pressing Save again must not add a second event.
+        setDraft({ ...draft, id: saved.id });
+        await provider.adminSaveEventPhotos(noticePhotoKey(saved.id), photos);
+      }
       setMessage(`Saved ${saved.title}.`);
       setDraft(null);
       bump();
@@ -286,6 +301,21 @@ export default function AdminNoticesPage() {
               onChange={(e) => setDraft({ ...draft, note: e.target.value })}
             />
           </div>
+          <fieldset className="space-y-3">
+            <legend className="font-display text-sm font-medium text-brown">
+              Photos (optional)
+            </legend>
+            <EventPhotosField
+              photos={
+                draft.photos ??
+                (draft.id ? storedPhotos.get(noticePhotoKey(draft.id)) : undefined) ??
+                []
+              }
+              disabled={pending}
+              onBusy={setUploading}
+              onChange={(photos) => setDraft((d) => (d ? { ...d, photos } : d))}
+            />
+          </fieldset>
           <label className="flex items-center gap-3 text-charcoal">
             <input
               type="checkbox"
@@ -305,7 +335,7 @@ export default function AdminNoticesPage() {
             Show on the Events calendar
           </label>
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || uploading}>
               {pending ? "Saving…" : "Save"}
             </Button>
             <Button type="button" variant="outline" onClick={() => setDraft(null)}>

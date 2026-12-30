@@ -19,6 +19,7 @@ import {
   type WishlistDonationSyncResult,
 } from "@/lib/sync/wishlist-donations";
 import { syncZeffyMembers, type MemberSyncResult } from "@/lib/sync/zeffy-members";
+import { syncZeffyPhotos, type PhotoSyncResult } from "@/lib/sync/zeffy-photos";
 import {
   campaignInWindow,
   isClassCampaign,
@@ -45,6 +46,8 @@ export interface ClassSyncCounts {
   donations?: WishlistDonationSyncResult | { status: "error"; message: string };
   /** People whose Zeffy membership gave them an active account. Counts only. */
   members?: MemberSyncResult | { status: "error"; message: string };
+  /** Banner photos read from Zeffy pages. */
+  photos?: PhotoSyncResult | { status: "error"; message: string };
   lastSyncedAt: string | null;
 }
 
@@ -452,11 +455,22 @@ export async function runClassSync(now = new Date()): Promise<ClassSyncCounts> {
       message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
     };
   }
+  // Last, because it is the one that can wait for the next hour.
+  let photos: ClassSyncCounts["photos"];
+  try {
+    photos = await syncZeffyPhotos(now);
+  } catch (err) {
+    photos = {
+      status: "error",
+      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+    };
+  }
   return {
     ...classes,
     calendar,
     donations,
     members,
+    photos,
     lastSyncedAt: now.toISOString(),
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EventCover } from "@/components/event-photos";
 import { Button } from "@/components/ui/button";
 import {
   classHoursLabel,
@@ -10,9 +11,16 @@ import {
   shopDayParts,
 } from "@/lib/class-signup";
 import type { ClassSessionView } from "@/lib/data";
+import { classPhotoKey, type EventPhotoMap } from "@/lib/event-photos";
 
 /** The next few classes, each with its own way to sign up. */
-export function UpcomingEvents({ sessions }: { sessions: ClassSessionView[] }) {
+export function UpcomingEvents({
+  sessions,
+  photos,
+}: {
+  sessions: ClassSessionView[];
+  photos: EventPhotoMap;
+}) {
   return (
     <ul className="divide-y divide-border border-y border-border">
       {sessions.map((session) => {
@@ -32,7 +40,13 @@ export function UpcomingEvents({ sessions }: { sessions: ClassSessionView[] }) {
               <p className="text-2xl font-semibold leading-tight text-brown">{day}</p>
               <p className="text-xs font-medium text-secondary">{month}</p>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 sm:flex sm:items-center sm:gap-5">
+              <EventCover
+                photos={photos.get(classPhotoKey(session))}
+                title={session.title}
+                className="mb-3 w-full max-w-72 sm:mb-0 sm:w-36 sm:shrink-0"
+              />
+              <div className="min-w-0">
               <h3 className="font-display text-lg font-semibold leading-snug text-brown">
                 {session.title}
               </h3>
@@ -45,6 +59,7 @@ export function UpcomingEvents({ sessions }: { sessions: ClassSessionView[] }) {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              </div>
             </div>
             {session.salesClosed ? null : (
               <div className="col-start-2 sm:col-start-3">
