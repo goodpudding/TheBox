@@ -122,8 +122,8 @@ export function MemberAccessForm({ member }: { member: User }) {
           aria-describedby="member-ends-help"
         />
         <p id="member-ends-help" className="text-sm text-secondary">
-          Set by a redeemed membership code: the member lapses by themselves after
-          this day. Leave it empty for someone who pays through Zeffy.
+          The membership ends by itself after this day. Leave it empty for someone
+          who pays through Zeffy.
         </p>
       </div>
       <label className="flex items-center gap-3 text-charcoal">

@@ -58,7 +58,8 @@ export function inferMembershipTier(
   if (n.includes("steward")) return "shop_steward";
   if (n.includes("unlimited")) return "unlimited";
   if (/\bteam\b/.test(n)) return "team";
-  if (n.includes("pro") || /\bplus\b/.test(n)) return "maker_pro";
+  // "Maker+" is the $75 plan. Read as Maker, its buyers miss their $50 credit.
+  if (n.includes("pro") || /\bplus\b/.test(n) || n.includes("maker+")) return "maker_pro";
   if (n.includes("maker")) return "maker";
   if (priceCents === 7500) return "maker_pro";
   if (priceCents === 2000) return "community";

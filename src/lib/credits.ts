@@ -221,7 +221,7 @@ export function inferCreditGrantCents(input: {
   if (/machine credit/.test(blob) || /\$50 of machine/.test(blob)) {
     return PLUS_CREDIT_GRANT_CENTS;
   }
-  if (/\bplus\b/.test(name)) return PLUS_CREDIT_GRANT_CENTS;
+  if (/\bplus\b/.test(name) || name.includes("maker+")) return PLUS_CREDIT_GRANT_CENTS;
   if (input.tier === "maker_pro") return PLUS_CREDIT_GRANT_CENTS;
   return 0;
 }

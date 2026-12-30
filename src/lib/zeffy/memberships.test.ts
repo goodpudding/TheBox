@@ -126,6 +126,9 @@ describe("Zeffy membership catalog", () => {
     expect(inferMembershipTier("Community rate", 2000)).toBe("community");
     expect(inferMembershipTier("Student", 2000)).toBe("community");
     expect(inferMembershipTier("Membership Plus", 7500)).toBe("maker_pro");
+    expect(inferMembershipTier("Maker+ – Monthly", 7500)).toBe("maker_pro");
+    expect(inferMembershipTier("Maker+ – Annual", 75000)).toBe("maker_pro");
+    expect(inferMembershipTier("Maker – Annual", 40000)).toBe("maker");
   });
 
   it("grants $50 credits on Membership Plus, not on Maker or Student", () => {

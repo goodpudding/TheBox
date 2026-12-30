@@ -86,12 +86,20 @@ export default function AdminClassesPage() {
         cancelled?: number;
         pulled?: number;
         lastSyncedAt?: string | null;
+        members?: { status: string; added?: number; updated?: number; failed?: number };
       };
       if (!res.ok) throw new Error(body.error || "Sync failed");
+      const members =
+        body.members?.status === "checked"
+          ? ` Members from Zeffy: ${body.members.added ?? 0} added, ${body.members.updated ?? 0} updated${body.members.failed ? `, ${body.members.failed} could not be saved` : ""}.`
+          : body.members?.status === "error"
+            ? " Memberships could not be read this time. They are tried again every hour."
+            : "";
       setSyncNote(
-        (body.pulled ?? 0) === 0
+        ((body.pulled ?? 0) === 0
           ? "Zeffy returned no upcoming events. Publish the events in Zeffy, then sync again."
-          : `Zeffy events: ${body.pulled ?? 0}. Created ${body.created ?? 0}, updated ${body.updated ?? 0}, cancelled ${body.cancelled ?? 0}.`,
+          : `Zeffy events: ${body.pulled ?? 0}. Created ${body.created ?? 0}, updated ${body.updated ?? 0}, cancelled ${body.cancelled ?? 0}.`) +
+          members,
       );
       setLastSyncedAt(body.lastSyncedAt ?? null);
       bump();
