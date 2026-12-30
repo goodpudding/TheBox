@@ -428,6 +428,18 @@ export async function lastClassSyncAt(): Promise<string | null> {
 }
 
 export async function runClassSync(now = new Date()): Promise<ClassSyncCounts> {
+  // Memberships go first. Zeffy allows 100 requests a minute and the classes
+  // use most of them, so at the end of a busy run nobody would be let in. A
+  // failed look at them must not fail the class sync.
+  let members: ClassSyncCounts["members"];
+  try {
+    members = await syncZeffyMembers(now);
+  } catch (err) {
+    members = {
+      status: "error",
+      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+    };
+  }
   const classes = await syncClassesFromZeffy(now);
   const calendar = await pushGoogle(now);
   // A failed count must not fail the class sync.
@@ -436,16 +448,6 @@ export async function runClassSync(now = new Date()): Promise<ClassSyncCounts> {
     donations = await syncWishlistDonations(now);
   } catch (err) {
     donations = {
-      status: "error",
-      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
-    };
-  }
-  // Nor must a failed look at memberships.
-  let members: ClassSyncCounts["members"];
-  try {
-    members = await syncZeffyMembers(now);
-  } catch (err) {
-    members = {
       status: "error",
       message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
     };

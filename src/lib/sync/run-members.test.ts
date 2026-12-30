@@ -6,8 +6,10 @@ vi.mock("@/lib/sync/zeffy-members", () => ({
   syncZeffyMembers: (now: Date) => syncZeffyMembers(now),
 }));
 
+const listAllZeffyCampaigns = vi.fn();
+
 vi.mock("@/lib/zeffy/client", () => ({
-  listAllZeffyCampaigns: async () => [],
+  listAllZeffyCampaigns: () => listAllZeffyCampaigns(),
   listAllZeffyPayments: async () => [],
   getZeffyCampaign: async () => {
     throw new Error("not needed");
@@ -37,6 +39,7 @@ vi.mock("@/lib/db", () => ({
 describe("the hourly run and Zeffy memberships", () => {
   beforeEach(() => {
     syncZeffyMembers.mockReset();
+    listAllZeffyCampaigns.mockReset().mockResolvedValue([]);
     vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
@@ -55,5 +58,13 @@ describe("the hourly run and Zeffy memberships", () => {
       members: { status: "error", message: "Zeffy API 500 for /payments" },
     });
     expect(result.lastSyncedAt).toBeTruthy();
+  });
+
+  it("lets members in before the classes, even when the classes then fail", async () => {
+    syncZeffyMembers.mockResolvedValue({ status: "checked", added: 1, updated: 0, failed: 0, leftOut: {} });
+    listAllZeffyCampaigns.mockRejectedValue(new Error("Zeffy API 429 for /campaigns"));
+    const { runClassSync } = await import("./run");
+    await expect(runClassSync()).rejects.toThrow("429");
+    expect(syncZeffyMembers).toHaveBeenCalledTimes(1);
   });
 });
