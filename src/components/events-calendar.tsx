@@ -16,6 +16,11 @@ import { createEventModalPlugin } from "@schedule-x/event-modal";
 import { ScheduleXCalendar, useNextCalendarApp } from "@schedule-x/react";
 import "@schedule-x/theme-default/dist/index.css";
 
+import {
+  CALENDAR_COMPONENTS,
+  CalendarPopupProvider,
+  type CalendarPopupDetails,
+} from "@/components/calendar-popup";
 import { useData } from "@/components/providers";
 import { EventCover, EventPhotoGrid } from "@/components/event-photos";
 import { StatusPill } from "@/components/status-pill";
@@ -337,6 +342,36 @@ export function EventsCalendar() {
   const selected = classes?.find((c) => c.id === selectedId) ?? null;
   const selectedNotice = occurrences.find((row) => row.id === selectedId) ?? null;
 
+  const popupDetails = (id: string): CalendarPopupDetails | null => {
+    const session = classes?.find((c) => c.id === id);
+    if (session) {
+      return {
+        title: session.title,
+        kind: CATEGORY_LABEL[session.category],
+        when: classTimeLabel(session.startsAt, session.endsAt),
+        where: session.location,
+        lines: [
+          [session.priceText, sessionSeatsLabel(session)].filter(Boolean).join(" · "),
+          session.instructor.displayName ? `With ${session.instructor.displayName}` : "",
+          registerUrl(session) || session.salesClosed ? "" : "Sign in on the portal to book",
+        ].filter(Boolean),
+        signUpUrl: registerUrl(session),
+        photos: photos.get(classPhotoKey(session)),
+      };
+    }
+    const row = occurrences.find((o) => o.id === id);
+    if (!row) return null;
+    return {
+      title: row.notice.title,
+      kind: noticeKind(row.notice),
+      when: `${noticeDayLabel(row.date)} · ${noticeTimeLabel(row.notice)}`,
+      where: null,
+      lines: [row.notice.note || "No sign-up needed."],
+      signUpUrl: null,
+      photos: photos.get(noticePhotoKey(row.notice.id)),
+    };
+  };
+
   if (classes === null || !calendar) {
     return <p className="text-secondary">Loading calendar…</p>;
   }
@@ -446,7 +481,9 @@ export function EventsCalendar() {
             </section>
           ) : null}
           <div className="sx-calendar overflow-hidden rounded-2xl border border-border bg-surface">
-            <ScheduleXCalendar calendarApp={calendar} />
+            <CalendarPopupProvider value={popupDetails}>
+              <ScheduleXCalendar calendarApp={calendar} customComponents={CALENDAR_COMPONENTS} />
+            </CalendarPopupProvider>
           </div>
 
           {selectedNotice ? (

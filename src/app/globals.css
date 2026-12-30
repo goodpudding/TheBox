@@ -287,3 +287,19 @@ button,
     display: none !important;
   }
 }
+
+/* The calendar pop-up, kept on the screen whole. calendar-popup.tsx sets the height. */
+.sx-react-calendar-wrapper .sx__event-modal {
+  top: max(
+    0.75rem,
+    min(var(--sx-event-modal-top), calc(100dvh - var(--popup-height, 0px) - 0.75rem))
+  );
+  background: transparent;
+}
+
+@media (max-width: 480px) {
+  .sx-react-calendar-wrapper .sx__event-modal {
+    left: 0.75rem;
+    width: calc(100vw - 1.5rem);
+  }
+}
