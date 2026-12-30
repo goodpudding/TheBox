@@ -230,6 +230,24 @@ test.describe("Lobby display", () => {
     test(`the ${panel} slide makes no claim about spots`, async ({ page }) => {
       await page.route("**/api/display/feed*", async (route) => {
         const feed = await (await route.fetch()).json();
+        if (panel === "community") {
+          // The sample data has none left after December 30, 2026.
+          const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+          feed.community = [
+            {
+              id: "q",
+              title: "Queer Makers Night",
+              startsAt,
+              endsAt: startsAt,
+              location: "611 SW 152nd St, Burien, WA",
+              category: "open_studio",
+              spotsRemaining: 8,
+              bookingUrl: "https://www.zeffy.com/ticketing/q",
+              priceCents: 0,
+              description: null,
+            },
+          ];
+        }
         feed.config.panelOrder = [panel];
         feed.config.pinnedPanel = null;
         await route.fulfill({ json: feed });
