@@ -103,10 +103,10 @@ test.describe("labels that depend on the time of day", () => {
     await page.goto("/events");
     await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Community Make Night" }).first(),
+      page.getByText("Community Make Night", { exact: true }).first(),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByRole("button", { name: /Homeschool STEAM Lab · wk 1:/ }),
+      page.getByText(/Homeschool STEAM Lab · wk 1:/),
     ).toHaveCount(0);
   });
 
