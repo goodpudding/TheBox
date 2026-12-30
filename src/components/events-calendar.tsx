@@ -22,7 +22,7 @@ import {
   type CalendarPopupDetails,
 } from "@/components/calendar-popup";
 import { useData } from "@/components/providers";
-import { EventCover, EventPhotoGrid } from "@/components/event-photos";
+import { EventCover } from "@/components/event-photos";
 import { StatusPill } from "@/components/status-pill";
 import { useEventPhotos } from "@/components/use-event-photos";
 import { Button } from "@/components/ui/button";
@@ -219,7 +219,6 @@ export function EventsCalendar() {
   const phone = useSyncExternalStore(watchPhone, isPhone, isPhoneOnServer);
   const layout = chosenLayout ?? (phone ? "list" : "calendar");
   const [listLength, setListLength] = useState(LIST_PAGE);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
   const photos = useEventPhotos();
   const isStaff = currentUser?.role === "staff" || currentUser?.role === "admin";
@@ -244,11 +243,6 @@ export function EventsCalendar() {
       weekOptions: { gridHeight: 720, gridStep: 60 },
       calendars: { ...CALENDARS },
       events: [],
-      callbacks: {
-        onEventClick(event) {
-          setSelectedId(String(event.id));
-        },
-      },
     },
     [eventModal],
   );
@@ -339,8 +333,6 @@ export function EventsCalendar() {
         : classes?.some((session) => session.category === c.id)),
   );
 
-  const selected = classes?.find((c) => c.id === selectedId) ?? null;
-  const selectedNotice = occurrences.find((row) => row.id === selectedId) ?? null;
 
   const popupDetails = (id: string): CalendarPopupDetails | null => {
     const session = classes?.find((c) => c.id === id);
@@ -353,9 +345,18 @@ export function EventsCalendar() {
         lines: [
           [session.priceText, sessionSeatsLabel(session)].filter(Boolean).join(" · "),
           session.instructor.displayName ? `With ${session.instructor.displayName}` : "",
-          registerUrl(session) || session.salesClosed ? "" : "Sign in on the portal to book",
         ].filter(Boolean),
         signUpUrl: registerUrl(session),
+        links: [
+          ...(currentUser
+            ? [{ href: `/classes/${session.id}`, label: "Member details" }]
+            : booksHere(session)
+              ? [{ href: "/login", label: "Sign in to book" }]
+              : []),
+          ...(isStaff
+            ? [{ href: `/admin/classes/${session.id}`, label: "Edit class and photos" }]
+            : []),
+        ],
         photos: photos.get(classPhotoKey(session)),
       };
     }
@@ -366,8 +367,11 @@ export function EventsCalendar() {
       kind: noticeKind(row.notice),
       when: `${noticeDayLabel(row.date)} · ${noticeTimeLabel(row.notice)}`,
       where: null,
-      lines: [row.notice.note || "No sign-up needed."],
+      lines: row.notice.note ? [row.notice.note] : [],
       signUpUrl: null,
+      links: isStaff
+        ? [{ href: `/admin/notices?edit=${row.notice.id}`, label: "Edit event" }]
+        : [],
       photos: photos.get(noticePhotoKey(row.notice.id)),
     };
   };
@@ -481,113 +485,16 @@ export function EventsCalendar() {
             </section>
           ) : null}
           <div className="sx-calendar overflow-hidden rounded-2xl border border-border bg-surface">
-            <CalendarPopupProvider value={popupDetails}>
+            <CalendarPopupProvider
+              value={{ lookup: popupDetails, close: () => eventModal.close() }}
+            >
               <ScheduleXCalendar calendarApp={calendar} customComponents={CALENDAR_COMPONENTS} />
             </CalendarPopupProvider>
           </div>
 
-          {selectedNotice ? (
-            <aside className="rounded-2xl border border-dashed border-secondary bg-surface px-5 py-5 sm:px-6">
-              <p className="eyebrow">{noticeKind(selectedNotice.notice)}</p>
-              <h3 className="mt-2 font-display text-2xl font-semibold text-brown">
-                {selectedNotice.notice.title}
-              </h3>
-              <p className="mt-2 text-secondary">
-                {noticeDayLabel(selectedNotice.date)} ·{" "}
-                {noticeTimeLabel(selectedNotice.notice)}
-              </p>
-              {selectedNotice.notice.note ? (
-                <p className="mt-3 whitespace-pre-line text-charcoal">
-                  {selectedNotice.notice.note}
-                </p>
-              ) : null}
-              <EventPhotoGrid
-                photos={photos.get(noticePhotoKey(selectedNotice.notice.id))}
-                title={selectedNotice.notice.title}
-                className="mt-5"
-              />
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                {isStaff ? (
-                  <Link
-                    href={`/admin/notices?edit=${selectedNotice.notice.id}`}
-                    className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
-                  >
-                    Edit event
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(null)}
-                  className="font-display text-sm text-secondary underline"
-                >
-                  Clear
-                </button>
-              </div>
-            </aside>
-          ) : selected ? (
-            <aside className="rounded-2xl border border-border bg-surface px-5 py-5 sm:px-6">
-              <p className="eyebrow">{CATEGORY_LABEL[selected.category]}</p>
-              <h3 className="mt-2 font-display text-2xl font-semibold text-brown">
-                {selected.title}
-              </h3>
-              <p className="mt-2 text-secondary">
-                {[classTimeLabel(selected.startsAt, selected.endsAt), selected.location, selected.priceText, sessionSeatsLabel(selected)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              <EventPhotoGrid
-                photos={photos.get(classPhotoKey(selected))}
-                title={selected.title}
-                className="mt-5"
-              />
-              <div className="mt-5 flex flex-wrap gap-3">
-                {registerUrl(selected) ? (
-                  <a
-                    href={registerUrl(selected)!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-display inline-flex h-11 items-center rounded-full bg-button px-5 text-sm font-semibold text-white hover:bg-button-hover"
-                  >
-                    Sign up
-                  </a>
-                ) : null}
-                {currentUser ? (
-                  <Link
-                    href={`/classes/${selected.id}`}
-                    className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
-                  >
-                    Member details
-                  </Link>
-                ) : !booksHere(selected) ? null : (
-                  <Link
-                    href="/login"
-                    className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
-                  >
-                    Sign in to book
-                  </Link>
-                )}
-                {isStaff ? (
-                  <Link
-                    href={`/admin/classes/${selected.id}`}
-                    className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
-                  >
-                    Edit class and photos
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(null)}
-                  className="font-display text-sm text-secondary underline"
-                >
-                  Clear
-                </button>
-              </div>
-            </aside>
-          ) : (
-            <p className="text-sm text-secondary">
-              Pick a class on the calendar to see its details and sign up.
-            </p>
-          )}
+          <p className="text-sm text-secondary">
+            Pick a class on the calendar to see its photo and details, and to sign up.
+          </p>
         </>
       ) : listRows.length === 0 ? (
         <p className="text-secondary">
@@ -648,13 +555,7 @@ export function EventsCalendar() {
               <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(session.id)}
-                    className="text-left font-display text-xl font-semibold text-brown hover:text-primary-text"
-                  >
-                    {session.title}
-                  </button>
+                  <p className="font-display text-xl font-semibold text-brown">{session.title}</p>
                   <p className="mt-1 text-sm text-secondary">
                     {classTimeLabel(session.startsAt, session.endsAt)}
                     {session.location ? ` · ${session.location}` : ""}

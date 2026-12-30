@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { EventCover } from "@/components/event-photos";
 import type { EventPhoto } from "@/lib/event-photos";
@@ -12,19 +13,25 @@ export interface CalendarPopupDetails {
   where: string | null;
   /** Price, seats, instructor, or the note of an event. */
   lines: string[];
+  /** Opens the Zeffy page in a new tab. */
   signUpUrl: string | null;
+  /** Pages on this site: booking, member details, or editing for staff. */
+  links: { href: string; label: string }[];
   photos: EventPhoto[] | undefined;
 }
 
-type Lookup = (id: string) => CalendarPopupDetails | null;
+interface PopupSource {
+  lookup: (id: string) => CalendarPopupDetails | null;
+  close: () => void;
+}
 
-const PopupContext = createContext<Lookup>(() => null);
+const PopupContext = createContext<PopupSource>({ lookup: () => null, close: () => {} });
 
 export const CalendarPopupProvider = PopupContext.Provider;
 
 /** Schedule-X draws this in place of its own pop-up, which cannot hold a picture. */
 function CalendarPopup({ calendarEvent }: { calendarEvent?: { id: string | number } }) {
-  const lookup = useContext(PopupContext);
+  const { lookup, close } = useContext(PopupContext);
   const details = calendarEvent ? lookup(String(calendarEvent.id)) : null;
   const box = useRef<HTMLDivElement>(null);
 
@@ -38,34 +45,64 @@ function CalendarPopup({ calendarEvent }: { calendarEvent?: { id: string | numbe
 
   if (!details) return null;
   return (
-    <div ref={box} className="overflow-hidden rounded-2xl border border-border bg-surface text-left shadow-xl">
+    <div ref={box} className="relative max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-surface text-left shadow-xl">
       <EventCover
         photos={details.photos}
         title={details.title}
-        className="aspect-[16/9] w-full rounded-none"
+        className="aspect-[3/2] w-full rounded-none"
       />
-      <div className="p-4">
+      {details.photos && details.photos.length > 1 ? (
+        <div className="grid grid-cols-4 gap-2 px-5 pt-3">
+          {details.photos.slice(1, 5).map((photo) => (
+            <EventCover
+              key={photo.src}
+              photos={[photo]}
+              title={details.title}
+              className="w-full rounded-lg"
+            />
+          ))}
+        </div>
+      ) : null}
+      <div className="p-5">
         <p className="eyebrow">{details.kind}</p>
-        <p className="mt-1 font-display text-lg font-semibold leading-snug text-brown">
+        <p className="mt-1 font-display text-xl font-semibold leading-snug text-brown">
           {details.title}
         </p>
         <p className="mt-1 text-sm text-secondary">{details.when}</p>
         {details.where ? <p className="text-sm text-secondary">{details.where}</p> : null}
         {details.lines.map((line) => (
-          <p key={line} className="mt-1 text-sm text-charcoal">
+          <p key={line} className="mt-1 whitespace-pre-line text-sm text-charcoal">
             {line}
           </p>
         ))}
-        {details.signUpUrl ? (
-          <a
-            href={details.signUpUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-block font-display text-sm font-semibold text-primary-text underline"
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {details.signUpUrl ? (
+            <a
+              href={details.signUpUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-display inline-flex h-11 items-center rounded-full bg-button px-5 text-sm font-semibold text-white hover:bg-button-hover"
+            >
+              Sign up
+            </a>
+          ) : null}
+          {details.links.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="font-display inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-semibold text-brown"
+            >
+              {label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            onClick={close}
+            className="font-display h-11 px-2 text-sm text-secondary underline"
           >
-            Sign up
-          </a>
-        ) : null}
+            Close
+          </button>
+        </div>
       </div>
     </div>
   );
