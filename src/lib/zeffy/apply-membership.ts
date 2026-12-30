@@ -31,6 +31,20 @@ export interface ZeffyMemberStore {
 }
 
 /**
+ * Whether someone bought this membership themselves. Entries that staff typed
+ * in or loaded from a file, and free ones, come through the API as payments
+ * too, but without the day they end. Counting one would leave an account
+ * active for good, or wipe the end date staff gave it.
+ */
+export function isBoughtMembership(payment: ZeffyPayment): boolean {
+  if ((payment.type ?? "online") !== "online") return false;
+  if (payment.refund_status === "full") return false;
+  if (!(payment.amount > 0)) return false;
+  const tickets = (payment.items ?? []).filter((i) => i.type === "ticket");
+  return tickets.length === 0 || tickets.some((i) => i.amount > 0);
+}
+
+/**
  * Map a completed Zeffy membership payment onto a portal user.
  * Idempotent on payment id. Optionally creates a member when email is new.
  */
@@ -50,6 +64,10 @@ export function applyZeffyMembershipToStore(
       reason: "not_membership",
       detail: payment.campaign_category,
     };
+  }
+
+  if (!isBoughtMembership(payment)) {
+    return { status: "ignored", reason: "not_bought", detail: payment.type };
   }
 
   const email = extractBuyerEmail(payment);

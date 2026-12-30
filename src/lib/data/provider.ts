@@ -493,6 +493,10 @@ export interface NewMemberInput {
   firstName: string;
   lastName?: string;
   email: string;
+  /** Admins only. Left out, they are a member. */
+  role?: UserRole;
+  /** Admins only. Left out, they are pending, as after a first sign-in. */
+  status?: "active" | "pending";
 }
 
 /** A code as staff see it in the list. */
@@ -1180,6 +1184,8 @@ export interface DataProvider {
    * A member row for someone who has not signed in yet, such as a gift
    * recipient at the desk: pending, no shop access, what a first sign-in
    * makes. Signing in later with the same email finds this row.
+   * An admin may also choose the role and make the account active, so someone
+   * who helps run the shop can sign in without registering. Sends no email.
    */
   adminCreateMember(input: NewMemberInput): Promise<User>;
   adminListCodes(): Promise<RedemptionCodeView[]>;

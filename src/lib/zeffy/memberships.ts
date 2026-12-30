@@ -58,7 +58,8 @@ export function inferMembershipTier(
   if (n.includes("steward")) return "shop_steward";
   if (n.includes("unlimited")) return "unlimited";
   if (/\bteam\b/.test(n)) return "team";
-  if (n.includes("pro") || /\bplus\b/.test(n)) return "maker_pro";
+  // "Maker+" is the $75 plan. Read as Maker, its buyers miss their $50 credit.
+  if (n.includes("pro") || /\bplus\b/.test(n) || n.includes("maker+")) return "maker_pro";
   if (n.includes("maker")) return "maker";
   if (priceCents === 7500) return "maker_pro";
   if (priceCents === 2000) return "community";
@@ -223,8 +224,11 @@ export function catalogFromMembershipCampaigns(
     });
   }
 
+  // The page behind "Pay & join". An add-on is bought on top of a membership,
+  // so its page only counts when Zeffy has nothing else to sell.
+  const sold = products.filter((p) => p.zeffyUrl);
   const primaryUrl =
-    products.find((p) => p.zeffyUrl)?.zeffyUrl ??
+    (sold.find((p) => !p.isAddOn) ?? sold[0])?.zeffyUrl ??
     listed.find((c) => c.status === "active" && c.url)?.url ??
     null;
 

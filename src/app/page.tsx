@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { UpcomingEvents } from "@/components/upcoming-events";
 import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { ClassSessionView } from "@/lib/data";
+import { isStaffRole } from "@/lib/data/access";
 import { showingPromotions, type HomePromotion } from "@/lib/home-promotions";
 import { upcomingByStart } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
@@ -20,7 +21,8 @@ const CLASSES_SHOWN = 6;
 
 /**
  * What a visitor sees first: the featured cards, then the next classes with a
- * button to sign up. Signed-in members go on to their dashboard.
+ * button to sign up. Signed-in members go on to their dashboard, and staff
+ * who never onboarded go to the admin pages.
  */
 export default function HomePage() {
   const { provider, currentUser, revision } = useData();
@@ -31,6 +33,11 @@ export default function HomePage() {
     void (async () => {
       const state = await provider.getOnboardingState(currentUser.id);
       if (!state.complete && state.nextStep) {
+        // An account an admin made for someone who helps run the shop.
+        if (isStaffRole(currentUser)) {
+          router.replace("/admin/members");
+          return;
+        }
         router.replace(`/onboarding/${state.nextStep}`);
         return;
       }

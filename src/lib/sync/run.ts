@@ -18,6 +18,7 @@ import {
   syncWishlistDonations,
   type WishlistDonationSyncResult,
 } from "@/lib/sync/wishlist-donations";
+import { syncZeffyMembers, type MemberSyncResult } from "@/lib/sync/zeffy-members";
 import {
   campaignInWindow,
   isClassCampaign,
@@ -42,6 +43,8 @@ export interface ClassSyncCounts {
   calendar: { created: number; updated: number; deleted: number; errors: string[] };
   /** The wishlist donation meter's count from Zeffy. */
   donations?: WishlistDonationSyncResult | { status: "error"; message: string };
+  /** People whose Zeffy membership gave them an active account. Counts only. */
+  members?: MemberSyncResult | { status: "error"; message: string };
   lastSyncedAt: string | null;
 }
 
@@ -437,10 +440,21 @@ export async function runClassSync(now = new Date()): Promise<ClassSyncCounts> {
       message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
     };
   }
+  // Nor must a failed look at memberships.
+  let members: ClassSyncCounts["members"];
+  try {
+    members = await syncZeffyMembers(now);
+  } catch (err) {
+    members = {
+      status: "error",
+      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+    };
+  }
   return {
     ...classes,
     calendar,
     donations,
+    members,
     lastSyncedAt: now.toISOString(),
   };
 }

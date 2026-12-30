@@ -272,7 +272,7 @@ function DashboardBody() {
       if (currentUser.membershipEndsAt && currentUser.status === "active") {
         notes.push({
           tone: "info",
-          text: `Your membership from a code runs through ${formatDateTime(currentUser.membershipEndsAt)}.`,
+          text: `Your membership runs through ${formatDateTime(currentUser.membershipEndsAt)}.`,
         });
       }
       if (currentUser.scholarshipExpiresAt) {

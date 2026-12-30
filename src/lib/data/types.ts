@@ -135,6 +135,7 @@ export type AuditAction =
   | "booking_added_by_staff"
   | "booking_cancelled_by_staff"
   | "member_role_changed"
+  | "sign_in_link_emailed"
   | "member_updated"
   | "codes_created"
   | "code_voided"
