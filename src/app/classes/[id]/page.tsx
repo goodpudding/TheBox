@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { MemberCodeCard } from "@/components/member-code-card";
 import { MemberGate } from "@/components/member-gate";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
@@ -353,17 +354,20 @@ function ClassDetailBody() {
                   </p>
                 ) : null}
                 {session.zeffyUrl ? (
-                  <p className="mt-4">
-                    <Button asChild>
-                      <a
-                        href={session.zeffyUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Pay on Zeffy
-                      </a>
-                    </Button>
-                  </p>
+                  <>
+                    <p className="mt-4">
+                      <Button asChild>
+                        <a
+                          href={session.zeffyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Pay on Zeffy
+                        </a>
+                      </Button>
+                    </p>
+                    <MemberCodeCard className="mt-5 bg-surface" />
+                  </>
                 ) : (
                   <p className="mt-3 text-sm text-secondary">
                     No Zeffy link is attached to this class yet — ask staff.

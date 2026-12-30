@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EventsCalendar } from "@/components/events-calendar";
+import { MemberCodeCard } from "@/components/member-code-card";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
@@ -71,6 +72,8 @@ export default function EventsPage() {
           </div>
         </section>
       ) : null}
+
+      <MemberCodeCard className="mt-10" />
 
       <div className="mt-10">
         <EventsCalendar />

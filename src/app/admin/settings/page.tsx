@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { MachineRatesForm } from "@/components/admin/machine-rates-form";
+import { MemberClassCodeForm } from "@/components/admin/member-class-code-form";
 import { OpeningHoursForm } from "@/components/admin/opening-hours-form";
 import { SiteDetailsForm } from "@/components/admin/site-details-form";
 import { useData } from "@/components/providers";
@@ -123,6 +124,8 @@ export default function AdminSettingsPage() {
           {message}
         </p>
       ) : null}
+
+      <MemberClassCodeForm />
 
       <form
         key={settings.updatedAt}

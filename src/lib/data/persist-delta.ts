@@ -35,6 +35,7 @@ const READ_ONLY_METHODS = new Set([
   "findInventoryBySerial",
   "findBookingByZeffyPaymentId",
   "adminGetCodeOfferFor",
+  "adminGetMemberClassCode",
 ]);
 
 /**
@@ -117,6 +118,7 @@ export const RECORD_SINGLETONS = [
   "siteInfo",
   "rateCard",
   "openingHours",
+  "memberClassCode",
   "wishlistFundraising",
   "zeffyClassNumbers",
 ] as const;

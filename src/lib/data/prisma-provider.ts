@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { loadFixtures } from "./load-fixtures";
 import { DEFAULT_SITE_INFO } from "./site-info";
+import { normalizeMemberClassCode } from "../member-class-code";
 import { normalizeOpeningHours } from "../opening-hours";
 import { normalizeRateCard } from "../rate-card";
 import { normalizeZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
@@ -1005,6 +1006,7 @@ export async function loadBundleFromPrisma(): Promise<MockFixtureBundle> {
     rateCard: normalizeRateCard(siteRecords.single("rateCard")),
     // A missing or damaged day takes its default, one day at a time.
     openingHours: normalizeOpeningHours(siteRecords.single("openingHours")),
+    memberClassCode: normalizeMemberClassCode(siteRecords.single("memberClassCode")),
     siteInfo: {
       ...DEFAULT_SITE_INFO,
       ...(siteRecords.single<Partial<MockFixtureBundle["siteInfo"]>>("siteInfo") ?? {}),

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { MemberCodeCard } from "@/components/member-code-card";
 import { MemberGate } from "@/components/member-gate";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
@@ -23,6 +24,7 @@ import type {
 } from "@/lib/data";
 import { PendingCheckoffQueue } from "@/components/pending-checkoff-queue";
 import { CreditWalletPanel } from "@/components/credit-wallet";
+import { useMembershipSync } from "@/components/use-membership-sync";
 
 type Callout = {
   tone: "warn" | "danger" | "info";
@@ -69,6 +71,7 @@ function DashboardBody() {
   );
   const [showCheckoffQueue, setShowCheckoffQueue] = useState(false);
   const [wallet, setWallet] = useState<CreditWallet | null>(null);
+  useMembershipSync();
 
   useEffect(() => {
     if (!currentUser) return;
@@ -367,6 +370,8 @@ function DashboardBody() {
           <StatusPill tone="muted">No shop access</StatusPill>
         ) : null}
       </div>
+
+      <MemberCodeCard className="mt-8" />
 
       {wallet ? (
         <div className="mt-10">

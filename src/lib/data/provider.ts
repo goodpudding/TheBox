@@ -1,5 +1,6 @@
 import type { CalendarNotice, CalendarNoticeInput } from "@/lib/calendar-notices";
 import type { HomePromotion, HomePromotionInput } from "@/lib/home-promotions";
+import type { MemberClassCode } from "@/lib/member-class-code";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type {
   WishlistFundraising,
@@ -1452,6 +1453,16 @@ export interface DataProvider {
   getOpeningHours(): Promise<OpeningHours>;
   /** Replaces the whole week. Refuses one that makes no sense, in plain words. */
   adminSaveOpeningHours(week: OpeningHours): Promise<OpeningHours>;
+
+  /**
+   * The class discount code, for the signed-in person only. Null when they are
+   * not an active member, or when staff have not set one: the caller cannot
+   * tell which.
+   */
+  getMemberClassCode(): Promise<string | null>;
+  adminGetMemberClassCode(): Promise<MemberClassCode>;
+  /** An empty code takes it down. */
+  adminSaveMemberClassCode(code: string): Promise<MemberClassCode>;
 
   getSiteInfo(): Promise<SiteInfo>;
   adminSaveSiteInfo(input: Partial<SiteInfo>): Promise<SiteInfo>;
