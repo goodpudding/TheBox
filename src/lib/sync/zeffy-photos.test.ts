@@ -75,7 +75,10 @@ describe("the photos read from Zeffy", () => {
     const s = setup(["whales", "bunnies"]);
     await syncZeffyPhotosWith(s.deps, NOW);
     s.deps.fetch = async () => new Response("", { status: 500 });
-    expect(await syncZeffyPhotosWith(s.deps, NOW)).toMatchObject({ failed: 2 });
+    expect(await syncZeffyPhotosWith(s.deps, NOW)).toMatchObject({
+      failed: 2,
+      error: "page 500",
+    });
     expect(zeffyPhotoSets(s.row())).toHaveLength(2);
     const slow = vi.fn(async () => new Response("", { status: 429 }));
     s.deps.fetch = slow;
