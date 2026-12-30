@@ -171,8 +171,8 @@ function AccountBody() {
       {currentUser.membershipEndsAt ? (
         <p className="mt-4 max-w-2xl text-charcoal">
           {currentUser.status === "active"
-            ? `Your membership came from a code and runs until ${formatDate(currentUser.membershipEndsAt)}. To keep it going after that, join on the Join page.`
-            : `Your membership from a code ended on ${formatDate(currentUser.membershipEndsAt)}.`}
+            ? `Your membership runs until ${formatDate(currentUser.membershipEndsAt)}. To keep it going after that, join on the Join page.`
+            : `Your membership ended on ${formatDate(currentUser.membershipEndsAt)}.`}
         </p>
       ) : null}
       <p className="mt-4">

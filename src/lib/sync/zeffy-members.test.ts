@@ -37,12 +37,13 @@ function pay(
   over: Partial<ZeffyPayment> & { title?: string | null; email?: string; interval?: string | null } = {},
 ): ZeffyPayment {
   const { title = "Maker – Monthly", email = "pat@example.org", interval = null, ...rest } = over;
+  const amount = over.amount ?? 4000;
   made += 1;
   return {
     id: `pay-${made}`,
     object: "payment",
     created: at("2026-12-10T18:00:00Z"),
-    amount: 4000,
+    amount,
     currency: "usd",
     status: "succeeded",
     type: "online",
@@ -55,7 +56,7 @@ function pay(
       {
         id: `item-${made}`,
         type: "ticket",
-        amount: 4000,
+        amount,
         currency: "usd",
         rate_id: "r-maker-month",
         rate_title: title,
@@ -143,7 +144,8 @@ describe("runningMemberships", () => {
       pay({ dispute: { status: "open" } }),
       pay({ type: "imported", amount: 0, title: "Maker – Annual" }),
       pay({ type: "manual", amount: 0, title: "Maker – Annual" }),
-      pay({ title: "Shop Steward", amount: 0 }),
+      pay({ title: "Shop Steward" }),
+      pay({ title: "Maker – Annual", amount: 0 }),
       pay({ created: at("2026-11-20T18:00:00Z") }),
       pay({ title: "Maker – Annual", created: at("2025-12-28T18:00:00Z") }),
       pay({ title: "Household Add-on – Monthly" }),
@@ -156,6 +158,7 @@ describe("runningMemberships", () => {
       not_paid: 2,
       refunded_or_disputed: 3,
       not_bought_online: 2,
+      free: 1,
       end_unknown: 1,
       ended: 2,
       add_on_or_gift: 2,

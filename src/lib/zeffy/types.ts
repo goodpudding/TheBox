@@ -184,6 +184,7 @@ export type ZeffyMembershipApplyResult =
       status: "ignored";
       reason:
         | "not_membership"
+        | "not_bought"
         | "no_email"
         | "no_member"
         | "no_product_match"

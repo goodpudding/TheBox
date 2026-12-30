@@ -6,6 +6,7 @@ import {
   listAllZeffyCampaigns,
   listAllZeffyPayments,
 } from "@/lib/zeffy/client";
+import { isBoughtMembership } from "@/lib/zeffy/apply-membership";
 import { isZeffyConfigured } from "@/lib/zeffy/config";
 import {
   inferMembershipTier,
@@ -19,6 +20,7 @@ export type LeftOut =
   | "not_paid"
   | "refunded_or_disputed"
   | "not_bought_online"
+  | "free"
   | "add_on_or_gift"
   | "no_email"
   | "end_unknown"
@@ -149,6 +151,10 @@ export function runningMemberships(
     const item = membershipItem(payment, campaign);
     if (!item) {
       leave("add_on_or_gift");
+      continue;
+    }
+    if (!isBoughtMembership({ ...payment, items: [item] })) {
+      leave("free");
       continue;
     }
     const until = paidUntil(payment, item);
