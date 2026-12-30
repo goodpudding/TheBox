@@ -1,4 +1,5 @@
 import type { CalendarNotice, CalendarNoticeInput } from "@/lib/calendar-notices";
+import type { EventPhoto, EventPhotoSet } from "@/lib/event-photos";
 import type { HomePromotion, HomePromotionInput } from "@/lib/home-promotions";
 import type { MemberClassCode } from "@/lib/member-class-code";
 import type { OpeningHours } from "@/lib/opening-hours";
@@ -1431,6 +1432,13 @@ export interface DataProvider {
   /** Swaps a card with the one before it (-1) or after it (1). */
   adminMoveHomePromotion(id: string, by: -1 | 1): Promise<void>;
   adminDeleteHomePromotion(id: string): Promise<void>;
+
+  /** Photos of the classes and calendar events that are public. */
+  listEventPhotos(): Promise<EventPhotoSet[]>;
+  /** The same with drafts and hidden events. */
+  adminListEventPhotos(): Promise<EventPhotoSet[]>;
+  /** Replaces the photos of one class (every date of it) or event. None removes them. */
+  adminSaveEventPhotos(key: string, photos: EventPhoto[]): Promise<EventPhoto[]>;
 
   adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem>;
   adminDeleteWishlistItem(id: string): Promise<void>;

@@ -1,6 +1,7 @@
 import type { ZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
 import type { WishlistFundraising } from "./fundraising";
 import type { CalendarNotice } from "@/lib/calendar-notices";
+import type { EventPhotoSet } from "@/lib/event-photos";
 import type { HomePromotion } from "@/lib/home-promotions";
 import type { MemberClassCode } from "@/lib/member-class-code";
 import type { OpeningHours } from "@/lib/opening-hours";
@@ -1085,6 +1086,8 @@ export interface MockFixtureBundle {
   calendarNotices: CalendarNotice[];
   /** Featured cards on the home page. See src/lib/home-promotions.ts. */
   homePromotions: HomePromotion[];
+  /** Photos of classes and calendar events. See src/lib/event-photos.ts. */
+  eventPhotos: EventPhotoSet[];
   siteInfo: SiteInfo;
   /** Machine prices. See src/lib/rate-card.ts. */
   rateCard: RateCard;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { AdminNotice } from "@/components/admin/admin-notice";
+import { ClassPhotos } from "@/components/admin/class-photos";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
 import { Button } from "@/components/ui/button";
@@ -172,7 +173,9 @@ export default function AdminClassDetailPage() {
         View the public page →
       </Link>
 
-      <div className="mt-8">
+      <ClassPhotos session={session} />
+
+      <div className="mt-14">
         <h2 className="font-display text-xl font-semibold text-brown">
           Details
         </h2>

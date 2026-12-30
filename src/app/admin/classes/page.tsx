@@ -5,7 +5,9 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin-shell";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
+import { useEventPhotos } from "@/components/use-event-photos";
 import { Button } from "@/components/ui/button";
+import { classPhotoKey } from "@/lib/event-photos";
 import { formatDateTime } from "@/lib/format";
 import { hasStarted, type Now } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
@@ -42,6 +44,7 @@ export default function AdminClassesPage() {
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const now = useNow();
+  const photos = useEventPhotos({ admin: true });
 
   useEffect(() => {
     void fetch("/api/sync/zeffy", { cache: "no-store" })
@@ -169,6 +172,7 @@ export default function AdminClassesPage() {
         <ul className="mt-10 divide-y divide-border border-y border-border">
           {classes.map((session) => {
             const status = classStatus(session, now);
+            const photoCount = photos.get(classPhotoKey(session))?.length ?? 0;
             return (
               <li key={session.id} className="py-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -206,13 +210,18 @@ export default function AdminClassesPage() {
                       ? ` · ${session.waitlistCount} waitlist`
                       : ""}
                   </span>
+                  <span>
+                    {photoCount === 0
+                      ? "No photos yet"
+                      : `${photoCount} ${photoCount === 1 ? "photo" : "photos"}`}
+                  </span>
                 </div>
                 <p className="mt-3">
                   <Link
                     href={`/admin/classes/${session.id}`}
                     className="font-display text-sm font-semibold text-primary-text hover:underline"
                   >
-                    Manage →
+                    Manage and add photos →
                   </Link>
                 </p>
               </li>

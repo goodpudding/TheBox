@@ -287,6 +287,7 @@ export function loadFixtures(): MockFixtureBundle {
     projects: DEFAULT_PROJECTS.map((p) => ({ ...p })),
     calendarNotices: FIRST_CALENDAR_NOTICES.map((n) => ({ ...n })),
     homePromotions: FIRST_HOME_PROMOTIONS.map((p) => ({ ...p, classKeys: [...p.classKeys] })),
+    eventPhotos: [],
     siteInfo: { ...DEFAULT_SITE_INFO },
     rateCard: { ...DEFAULT_RATE_CARD },
     openingHours: DEFAULT_OPENING_HOURS.map((day) => (day ? { ...day } : null)),

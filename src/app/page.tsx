@@ -9,6 +9,7 @@ import { useData } from "@/components/providers";
 import { TextBlock } from "@/components/text-block";
 import { Button } from "@/components/ui/button";
 import { UpcomingEvents } from "@/components/upcoming-events";
+import { useEventPhotos } from "@/components/use-event-photos";
 import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { ClassSessionView } from "@/lib/data";
 import { isStaffRole } from "@/lib/data/access";
@@ -62,6 +63,7 @@ function VisitorHome() {
   const [promotions, setPromotions] = useState<HomePromotion[]>([]);
   const [notices, setNotices] = useState<CalendarNotice[]>([]);
   const now = useNow();
+  const photos = useEventPhotos();
 
   useEffect(() => {
     let cancelled = false;
@@ -109,7 +111,7 @@ function VisitorHome() {
 
       {featured.length > 0 ? (
         <div className="mt-6 sm:mt-8">
-          <HomePromotionCards rows={featured} />
+          <HomePromotionCards rows={featured} photos={photos} />
         </div>
       ) : null}
 
@@ -133,7 +135,7 @@ function VisitorHome() {
           ) : next.length === 0 ? (
             <p className="text-secondary">Nothing is on the calendar yet. Check back soon.</p>
           ) : (
-            <UpcomingEvents sessions={next} />
+            <UpcomingEvents sessions={next} photos={photos} />
           )}
         </div>
         <Button asChild size="lg" variant="outline" className="mt-6">

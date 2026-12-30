@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { EventPhotoGrid } from "@/components/event-photos";
 import { MemberCodeCard } from "@/components/member-code-card";
 import { MemberGate } from "@/components/member-gate";
 import { PageHero, PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
+import { useEventPhotos } from "@/components/use-event-photos";
+import { classPhotoKey } from "@/lib/event-photos";
 import { TextBlock } from "@/components/text-block";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
@@ -82,6 +85,7 @@ function ClassDetailBody() {
   const [error, setError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<CreditWallet | null>(null);
   const now = useNow();
+  const photos = useEventPhotos();
 
   useEffect(() => {
     if (!id) return;
@@ -263,6 +267,12 @@ function ClassDetailBody() {
           , book now. Public registration opens after that window.
         </p>
       ) : null}
+
+      <EventPhotoGrid
+        photos={photos.get(classPhotoKey(session))}
+        title={session.title}
+        className="mt-10 max-w-3xl"
+      />
 
       <dl className="mt-10 grid gap-4 sm:grid-cols-2 max-w-2xl text-sm">
         <div>

@@ -17,7 +17,9 @@ import { ScheduleXCalendar, useNextCalendarApp } from "@schedule-x/react";
 import "@schedule-x/theme-default/dist/index.css";
 
 import { useData } from "@/components/providers";
+import { EventCover, EventPhotoGrid } from "@/components/event-photos";
 import { StatusPill } from "@/components/status-pill";
+import { useEventPhotos } from "@/components/use-event-photos";
 import { Button } from "@/components/ui/button";
 import {
   addDays,
@@ -29,6 +31,7 @@ import {
   type NoticeOccurrence,
 } from "@/lib/calendar-notices";
 import { classTimeLabel, registerUrl, sessionSeatsLabel } from "@/lib/class-signup";
+import { classPhotoKey, noticePhotoKey } from "@/lib/event-photos";
 import { isStillAhead, upcomingByStart } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -42,6 +45,9 @@ const NOTICE_DAYS_AHEAD = 366;
 
 /** Rows in the list before "Show more". */
 const LIST_PAGE = 15;
+
+/** Photo cards above the month view. */
+const PHOTO_CARDS = 4;
 
 /**
  * On a phone the month view is a grid of dots that says nothing about the
@@ -210,6 +216,7 @@ export function EventsCalendar() {
   const [listLength, setListLength] = useState(LIST_PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useNow();
+  const photos = useEventPhotos();
   const isStaff = currentUser?.role === "staff" || currentUser?.role === "admin";
 
   const eventModal = useMemo(() => createEventModalPlugin(), []);
@@ -303,6 +310,20 @@ export function EventsCalendar() {
     ]);
   }, [calendar, filtered, occurrences]);
 
+  // The month view has no room for pictures, so the next few go above it.
+  const photoCards = useMemo(() => {
+    const seen = new Set<string>();
+    return listRows
+      .flatMap(({ at, session, occurrence }) => {
+        const key = session ? classPhotoKey(session) : noticePhotoKey(occurrence.notice.id);
+        const own = photos.get(key);
+        if (!own?.length || seen.has(key)) return [];
+        seen.add(key);
+        return [{ key, at, session, occurrence, photos: own }];
+      })
+      .slice(0, PHOTO_CARDS);
+  }, [listRows, photos]);
+
   // A filter that would come up empty is a dead end, so it is left out.
   const filters = CATEGORIES.filter(
     (c) =>
@@ -385,6 +406,45 @@ export function EventsCalendar() {
 
       {layout === "calendar" ? (
         <>
+          {photoCards.length > 0 ? (
+            <section aria-labelledby="photo-cards-title">
+              <h2
+                id="photo-cards-title"
+                className="font-display text-xl font-semibold text-brown"
+              >
+                See what’s coming up
+              </h2>
+              <ul className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {photoCards.map((card) => {
+                  const title = card.session?.title ?? card.occurrence!.notice.title;
+                  const when = card.session
+                    ? classTimeLabel(card.session.startsAt, card.session.endsAt)
+                    : `${noticeDayLabel(card.occurrence!.date)} · ${noticeTimeLabel(card.occurrence!.notice)}`;
+                  const url = card.session ? registerUrl(card.session) : null;
+                  return (
+                    <li key={card.key}>
+                      <EventCover photos={card.photos} title={title} className="w-full" />
+                      <h3 className="mt-2 font-display font-semibold leading-snug text-brown">
+                        {title}
+                      </h3>
+                      <p className="mt-0.5 text-sm text-secondary">{when}</p>
+                      {url ? (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Sign up for ${title}, ${when}`}
+                          className="mt-1 inline-block font-display text-sm font-semibold text-primary-text underline"
+                        >
+                          Sign up
+                        </a>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
           <div className="sx-calendar overflow-hidden rounded-2xl border border-border bg-surface">
             <ScheduleXCalendar calendarApp={calendar} />
           </div>
@@ -404,6 +464,11 @@ export function EventsCalendar() {
                   {selectedNotice.notice.note}
                 </p>
               ) : null}
+              <EventPhotoGrid
+                photos={photos.get(noticePhotoKey(selectedNotice.notice.id))}
+                title={selectedNotice.notice.title}
+                className="mt-5"
+              />
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 {isStaff ? (
                   <Link
@@ -433,6 +498,11 @@ export function EventsCalendar() {
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              <EventPhotoGrid
+                photos={photos.get(classPhotoKey(selected))}
+                title={selected.title}
+                className="mt-5"
+              />
               <div className="mt-5 flex flex-wrap gap-3">
                 {registerUrl(selected) ? (
                   <a
@@ -464,7 +534,7 @@ export function EventsCalendar() {
                     href={`/admin/classes/${selected.id}`}
                     className="font-display inline-flex h-11 items-center rounded-full border border-border px-5 text-sm font-semibold text-brown"
                   >
-                    Edit class
+                    Edit class and photos
                   </Link>
                 ) : null}
                 <button
@@ -494,7 +564,13 @@ export function EventsCalendar() {
         <>
         <ul className="divide-y divide-border border-y border-border">
           {listRows.slice(0, listLength).map(({ session, occurrence }) => occurrence ? (
-            <li key={occurrence.id} className="py-6">
+            <li key={occurrence.id} className="py-6 sm:flex sm:gap-6">
+              <EventCover
+                photos={photos.get(noticePhotoKey(occurrence.notice.id))}
+                title={occurrence.notice.title}
+                className="mb-4 w-full sm:mb-0 sm:w-48 sm:shrink-0 sm:self-start"
+              />
+              <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-display text-xl font-semibold text-brown">
@@ -523,9 +599,16 @@ export function EventsCalendar() {
                   </Link>
                 </p>
               ) : null}
+              </div>
             </li>
           ) : (
-            <li key={session.id} className="py-6">
+            <li key={session.id} className="py-6 sm:flex sm:gap-6">
+              <EventCover
+                photos={photos.get(classPhotoKey(session))}
+                title={session.title}
+                className="mb-4 w-full sm:mb-0 sm:w-48 sm:shrink-0 sm:self-start"
+              />
+              <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <button
@@ -576,6 +659,15 @@ export function EventsCalendar() {
                     Sign in to book →
                   </Link>
                 )}
+                {isStaff ? (
+                  <Link
+                    href={`/admin/classes/${session.id}`}
+                    className="font-display text-sm font-semibold text-brown hover:underline"
+                  >
+                    {photos.has(classPhotoKey(session)) ? "Edit class and photos →" : "Add photos →"}
+                  </Link>
+                ) : null}
+              </div>
               </div>
             </li>
           ))}

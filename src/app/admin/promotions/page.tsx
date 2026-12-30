@@ -6,6 +6,7 @@ import { AdminNotice } from "@/components/admin/admin-notice";
 import { HomePromotionCards } from "@/components/home-promotions";
 import { StatusPill } from "@/components/status-pill";
 import { useData } from "@/components/providers";
+import { useEventPhotos } from "@/components/use-event-photos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,6 +98,7 @@ export default function AdminPromotionsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const now = useNow();
+  const photos = useEventPhotos();
 
   useEffect(() => {
     let cancelled = false;
@@ -348,7 +350,7 @@ export default function AdminPromotionsPage() {
                 Remove picture
               </Button>
             ) : (
-              <p className="text-sm text-secondary">Without one, the card shows the date large.</p>
+              <p className="text-sm text-secondary">Without one, the card uses the cover photo of the class or event, or shows the date large.</p>
             )}
           </div>
           {draft.imageSrc ? (
@@ -528,7 +530,7 @@ export default function AdminPromotionsPage() {
               </h2>
               <div className="mt-4">
                 {showing.length > 0 ? (
-                  <HomePromotionCards rows={showing} />
+                  <HomePromotionCards rows={showing} photos={photos} />
                 ) : (
                   <p className="text-secondary">
                     No cards. The home page starts with the next classes.

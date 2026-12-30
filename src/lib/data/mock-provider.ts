@@ -255,6 +255,13 @@ import {
   type HomePromotionInput,
 } from "../home-promotions";
 import {
+  checkedEventPhotos,
+  classPhotoKey,
+  noticePhotoKey,
+  type EventPhoto,
+  type EventPhotoSet,
+} from "../event-photos";
+import {
   checkedMemberClassCode,
   mayHaveMemberClassCode,
   normalizeMemberClassCode,
@@ -626,6 +633,7 @@ export class MockDataProvider implements DataProvider {
     this.state.people ??= [];
     this.state.calendarNotices ??= [];
     this.state.homePromotions ??= [];
+    this.state.eventPhotos ??= [];
     this.state.memberClassCode = normalizeMemberClassCode(this.state.memberClassCode);
     this.state.bounties ??= [];
     this.state.creditLedgerEntries ??= [];
@@ -5937,6 +5945,7 @@ export class MockDataProvider implements DataProvider {
 
   async adminDeleteCalendarNotice(id: string): Promise<void> {
     this.state.calendarNotices = this.state.calendarNotices.filter((n) => n.id !== id);
+    this.state.eventPhotos = this.state.eventPhotos.filter((s) => s.id !== noticePhotoKey(id));
   }
 
   async listHomePromotions(): Promise<HomePromotion[]> {
@@ -5995,6 +6004,31 @@ export class MockDataProvider implements DataProvider {
 
   async adminDeleteHomePromotion(id: string): Promise<void> {
     this.state.homePromotions = this.state.homePromotions.filter((p) => p.id !== id);
+  }
+
+  async listEventPhotos(): Promise<EventPhotoSet[]> {
+    // The key of a class is its Zeffy address, so a draft's must stay here.
+    const shown = new Set([
+      ...this.state.classSessions.filter((c) => c.published).map(classPhotoKey),
+      ...this.state.calendarNotices.filter((n) => n.published).map((n) => noticePhotoKey(n.id)),
+    ]);
+    return (await this.adminListEventPhotos()).filter((set) => shown.has(set.id));
+  }
+
+  async adminListEventPhotos(): Promise<EventPhotoSet[]> {
+    return structuredClone(this.state.eventPhotos);
+  }
+
+  async adminSaveEventPhotos(key: string, input: EventPhoto[]): Promise<EventPhoto[]> {
+    const known =
+      this.state.classSessions.some((c) => classPhotoKey(c) === key) ||
+      this.state.calendarNotices.some((n) => noticePhotoKey(n.id) === key);
+    if (!known) throw new Error("That class or event is no longer there.");
+    const photos = checkedEventPhotos(input);
+    const others = this.state.eventPhotos.filter((set) => set.id !== key);
+    this.state.eventPhotos =
+      photos.length > 0 ? [...others, { id: key, photos, updatedAt: this.now() }] : others;
+    return structuredClone(photos);
   }
 
   async adminSaveWishlistItem(input: WishlistItemInput): Promise<WishlistItem> {

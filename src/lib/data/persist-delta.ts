@@ -109,6 +109,7 @@ export const RECORD_KEYS = [
   "projects",
   "calendarNotices",
   "homePromotions",
+  "eventPhotos",
 ] as const;
 
 export type RecordKey = (typeof RECORD_KEYS)[number];
