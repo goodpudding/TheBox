@@ -1,4 +1,5 @@
 import type { ZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
+import type { ZeffyPhotos } from "@/lib/zeffy-photos";
 import type { WishlistFundraising } from "./fundraising";
 import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { EventPhotoSet } from "@/lib/event-photos";
@@ -1103,6 +1104,8 @@ export interface MockFixtureBundle {
   wishlistFundraising: WishlistFundraising;
   /** Sign-ups and sizes from Zeffy. See src/lib/zeffy-class-numbers.ts. */
   zeffyClassNumbers: ZeffyClassNumbers;
+  /** Banner photos read from Zeffy. See src/lib/zeffy-photos.ts. */
+  zeffyPhotos: ZeffyPhotos;
   contentPages: ContentPage[];
   waiverSignatures: WaiverSignature[];
   policyAcknowledgements: PolicyAcknowledgement[];

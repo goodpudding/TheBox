@@ -122,6 +122,7 @@ export const RECORD_SINGLETONS = [
   "memberClassCode",
   "wishlistFundraising",
   "zeffyClassNumbers",
+  "zeffyPhotos",
 ] as const;
 
 export type RecordSingleton = (typeof RECORD_SINGLETONS)[number];

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AdminNotice } from "@/components/admin/admin-notice";
+import { EventCover } from "@/components/event-photos";
 import { EventPhotosField } from "@/components/admin/event-photos-field";
 import { useData } from "@/components/providers";
 import { useEventPhotos } from "@/components/use-event-photos";
@@ -13,6 +14,8 @@ export function ClassPhotos({ session }: { session: ClassSessionView }) {
   const { provider, bump } = useData();
   const key = classPhotoKey(session);
   const photos = useEventPhotos({ admin: true }).get(key) ?? [];
+  const shown = useEventPhotos().get(key);
+  const fromZeffy = photos.length === 0 ? shown?.[0] : undefined;
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +45,19 @@ export function ClassPhotos({ session }: { session: ClassSessionView }) {
         Changes save by themselves.
       </p>
       <AdminNotice message={message} error={error} />
+      {fromZeffy ? (
+        <div className="mb-5">
+          <EventCover photos={[fromZeffy]} title={session.title} className="w-full max-w-72" />
+          <p className="mt-2 text-sm text-secondary">
+            Showing now: the banner from Zeffy. Photos you add here take its place.
+          </p>
+        </div>
+      ) : session.zeffyUrl && photos.length === 0 ? (
+        <p className="mb-5 text-sm text-secondary">
+          The banner from Zeffy shows here by itself within a few hours, unless it is Zeffy’s stock
+          drawing.
+        </p>
+      ) : null}
       <EventPhotosField
         photos={photos}
         disabled={pending}

@@ -63,6 +63,19 @@ describe("photos of classes and calendar events", () => {
     expect(await keys(provider.adminListEventPhotos())).toEqual(both);
   });
 
+  it("shows the Zeffy banner until staff add their own", async () => {
+    const zeffyUrl = "https://www.zeffy.com/ticketing/whales";
+    const src = "https://res.cloudinary.com/x/image/upload/v1/whale.png";
+    const provider = makeWith((bundle) => {
+      Object.assign(bundle.classSessions[0]!, { zeffyUrl, published: true });
+      bundle.zeffyPhotos = { pages: { [zeffyUrl]: { src, hash: "aa", checkedAt: "2026-12-30T02:00:00Z" } } };
+    });
+    expect(await provider.listEventPhotos()).toMatchObject([{ id: zeffyUrl, photos: [{ src }] }]);
+    expect(await provider.adminListEventPhotos()).toEqual([]);
+    await provider.adminSaveEventPhotos(zeffyUrl, [photo(1)]);
+    expect(await provider.listEventPhotos()).toMatchObject([{ id: zeffyUrl, photos: [photo(1)] }]);
+  });
+
   it("goes with the event when it is deleted", async () => {
     const provider = make();
     const notice = await provider.adminSaveCalendarNotice({ title: "Market", date: "2030-01-05" });

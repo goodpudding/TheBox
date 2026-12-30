@@ -45,6 +45,7 @@ export default function AdminClassesPage() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const now = useNow();
   const photos = useEventPhotos({ admin: true });
+  const shownPhotos = useEventPhotos();
 
   useEffect(() => {
     void fetch("/api/sync/zeffy", { cache: "no-store" })
@@ -212,7 +213,9 @@ export default function AdminClassesPage() {
                   </span>
                   <span>
                     {photoCount === 0
-                      ? "No photos yet"
+                      ? shownPhotos.has(classPhotoKey(session))
+                        ? "Photo from Zeffy"
+                        : "No photo yet"
                       : `${photoCount} ${photoCount === 1 ? "photo" : "photos"}`}
                   </span>
                 </div>

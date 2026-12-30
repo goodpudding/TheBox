@@ -1433,9 +1433,12 @@ export interface DataProvider {
   adminMoveHomePromotion(id: string, by: -1 | 1): Promise<void>;
   adminDeleteHomePromotion(id: string): Promise<void>;
 
-  /** Photos of the classes and calendar events that are public. */
+  /**
+   * Photos of the classes and calendar events that are public. A class staff
+   * gave none shows its banner from Zeffy.
+   */
   listEventPhotos(): Promise<EventPhotoSet[]>;
-  /** The same with drafts and hidden events. */
+  /** Only what staff added here, with drafts and hidden events. */
   adminListEventPhotos(): Promise<EventPhotoSet[]>;
   /** Replaces the photos of one class (every date of it) or event. None removes them. */
   adminSaveEventPhotos(key: string, photos: EventPhoto[]): Promise<EventPhoto[]>;

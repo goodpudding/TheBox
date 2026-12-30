@@ -299,6 +299,7 @@ export function loadFixtures(): MockFixtureBundle {
       wishlistPurchaseReports as MockFixtureBundle["wishlistPurchaseReports"],
     wishlistFundraising: { ...DEFAULT_WISHLIST_FUNDRAISING },
     zeffyClassNumbers: normalizeZeffyClassNumbers(null),
+    zeffyPhotos: { pages: {} },
     contentPages: contentPages as MockFixtureBundle["contentPages"],
     waiverSignatures:
       waiverSignatures as MockFixtureBundle["waiverSignatures"],

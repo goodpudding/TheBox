@@ -254,6 +254,7 @@ import {
   type HomePromotion,
   type HomePromotionInput,
 } from "../home-promotions";
+import { normalizeZeffyPhotos, zeffyPhotoSets } from "../zeffy-photos";
 import {
   checkedEventPhotos,
   classPhotoKey,
@@ -634,6 +635,7 @@ export class MockDataProvider implements DataProvider {
     this.state.calendarNotices ??= [];
     this.state.homePromotions ??= [];
     this.state.eventPhotos ??= [];
+    this.state.zeffyPhotos = normalizeZeffyPhotos(this.state.zeffyPhotos);
     this.state.memberClassCode = normalizeMemberClassCode(this.state.memberClassCode);
     this.state.bounties ??= [];
     this.state.creditLedgerEntries ??= [];
@@ -6012,7 +6014,12 @@ export class MockDataProvider implements DataProvider {
       ...this.state.classSessions.filter((c) => c.published).map(classPhotoKey),
       ...this.state.calendarNotices.filter((n) => n.published).map((n) => noticePhotoKey(n.id)),
     ]);
-    return (await this.adminListEventPhotos()).filter((set) => shown.has(set.id));
+    const own = await this.adminListEventPhotos();
+    const has = new Set(own.map((set) => set.id));
+    return [
+      ...own,
+      ...zeffyPhotoSets(this.state.zeffyPhotos).filter((set) => !has.has(set.id)),
+    ].filter((set) => shown.has(set.id));
   }
 
   async adminListEventPhotos(): Promise<EventPhotoSet[]> {

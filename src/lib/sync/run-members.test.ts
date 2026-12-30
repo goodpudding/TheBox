@@ -8,6 +8,8 @@ vi.mock("@/lib/sync/zeffy-members", () => ({
 
 const listAllZeffyCampaigns = vi.fn();
 
+vi.mock("@/lib/sync/zeffy-photos", () => ({ syncZeffyPhotos: async () => ({ read: 0, failed: 0, waiting: 0 }) }));
+
 vi.mock("@/lib/zeffy/client", () => ({
   listAllZeffyCampaigns: () => listAllZeffyCampaigns(),
   listAllZeffyPayments: async () => [],

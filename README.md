@@ -140,6 +140,8 @@ The same hourly run gives everyone with a running Zeffy membership an active acc
 
 Staff add up to 8 photos per class under **Admin → Classes → a class → Photos**, and per calendar event under **Admin → Calendar events**. They are `SiteRecord` rows (collection `eventPhotos`, `src/lib/event-photos.ts`), keyed by the Zeffy address of the class, so one set shows on every date. The sync never touches them. The files go through `/api/admin/uploads` to `StoredFile`.
 
+A class staff gave no photos shows its Zeffy banner. The API does not share banners, so the hourly sync reads the address from the public page (`src/lib/sync/zeffy-photos.ts`), 8 pages a run. Zeffy's stock party drawing, and any picture on three or more classes, is left out.
+
 ### Class sign-ups, sizes and prices
 
 The hourly sync counts sign-ups from Zeffy's sales and keeps them in one `SiteRecord` row, `zeffyClassNumbers:default`: a count, a size, the prices and whether sales are closed for each date. It stores no names. The rules are in `src/lib/zeffy-class-numbers.ts`.
