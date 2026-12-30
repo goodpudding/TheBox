@@ -10,6 +10,14 @@ const RECORD_ID = "zeffyPhotos:default";
 /** Pages read in one run. The rest wait for the next hour, longest unread first. */
 const PAGES_PER_RUN = 8;
 const TIMEOUT_MS = 8_000;
+/**
+ * Says who is asking. A Worker sends no User-Agent of its own, and sites turn
+ * away requests without one.
+ */
+const HEADERS = {
+  "User-Agent": "DiscoverBurienMakerspace/1.0 (+https://discoverburienmakerspace.com)",
+  Accept: "text/html,image/*;q=0.9,*/*;q=0.8",
+};
 
 export interface PhotoSyncDeps {
   /** Addresses of the classes still to come. */
@@ -23,6 +31,8 @@ export interface PhotoSyncResult {
   read: number;
   failed: number;
   waiting: number;
+  /** Why the first page failed, so "Sync now" can tell without the logs. */
+  error?: string;
 }
 
 function isZeffyPage(url: string): boolean {
@@ -50,12 +60,14 @@ export async function syncZeffyPhotosWith(
   );
   let read = 0;
   let failed = 0;
+  let error: string | undefined;
   for (const url of queue.slice(0, PAGES_PER_RUN)) {
     try {
       const page = await deps.fetch(url);
       // Zeffy is asking for fewer requests. The next run goes on from here.
       if (page.status === 429) {
         failed += 1;
+        error ??= "page 429";
         break;
       }
       if (!page.ok) throw new Error(`page ${page.status}`);
@@ -78,13 +90,18 @@ export async function syncZeffyPhotosWith(
         hash: pages[url]?.hash ?? null,
         checkedAt: now.toISOString(),
       };
-      console.error(
-        JSON.stringify({ zeffyPhoto: url, error: err instanceof Error ? err.message : "unknown" }),
-      );
+      const message = err instanceof Error ? err.message.slice(0, 200) : "unknown";
+      error ??= message;
+      console.error(JSON.stringify({ zeffyPhoto: url, error: message }));
     }
   }
   await deps.save({ pages: next });
-  return { read, failed, waiting: Math.max(0, queue.length - read - failed) };
+  return {
+    read,
+    failed,
+    waiting: Math.max(0, queue.length - read - failed),
+    ...(error ? { error } : {}),
+  };
 }
 
 export function syncZeffyPhotos(now = new Date()): Promise<PhotoSyncResult> {
@@ -113,7 +130,7 @@ export function syncZeffyPhotos(now = new Date()): Promise<PhotoSyncResult> {
           update: { data },
         });
       },
-      fetch: (url) => fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+      fetch: (url) => fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) }),
     },
     now,
   );
