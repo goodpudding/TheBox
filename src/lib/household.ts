@@ -20,7 +20,8 @@ export const HOUSEHOLD_RATES: Record<HouseholdRate, { label: string; fullCents: 
 export const HOUSEHOLD_SHARE = 0.5;
 
 /**
- * What the half is taken from. The one place to change it.
+ * What the half is taken from. The one place to change it. The owner chose
+ * the ordinary price on Dec 31, 2026: half of a regular membership.
  * - `normal_price`: the ordinary price above, whatever plan the first person has.
  * - `first_person_plan`: the first person's own plan, so on Maker+ ($75) an
  *   adult pays $37.50. The Community Rate never costs more than half of itself.
