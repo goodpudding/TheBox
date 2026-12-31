@@ -36,13 +36,13 @@ async function sellFamilyTotal(page: Page) {
 async function shot(page: Page, name: string) {
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 430, height: 900 });
-  await page.screenshot({
+  await page.locator("main").screenshot({
     path: `test-results/pictures/${name}.jpg`,
     type: "jpeg",
     quality: 70,
-    fullPage: true,
-    // The user switcher only exists in development.
-    style: "div.fixed.bottom-0, nextjs-portal { display: none !important; }",
+    // The menu bar stays on top of what is under it, and the user switcher only
+    // exists in development.
+    style: "header, div.fixed.bottom-0, nextjs-portal { display: none !important; }",
   });
   await page.setViewportSize(size);
 }

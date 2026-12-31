@@ -358,6 +358,25 @@ describe("changes afterwards", () => {
     expect(await provider.settleHouseholds()).toBe(0);
   });
 
+  it("works for a member moved from the old system, before and after they pay on Zeffy", async () => {
+    const { provider, add, user, byEmail, paidNames } = setup();
+    // Active on the Maker plan with an end date, and no Zeffy payment yet.
+    user(MAYA).membershipEndsAt = "2027-01-20T07:59:59.000Z";
+    await add("Ana");
+    await provider.applyZeffyMembershipPayment(pay(20));
+    expect(await paidNames()).toEqual(["Ana"]);
+    expect(user(MAYA).membershipEndsAt).toBe("2027-01-20T07:59:59.000Z");
+    // Their paid time runs out: the family waits for them.
+    vi.setSystemTime(new Date("2027-01-20T08:30:00Z"));
+    Object.assign(user(MAYA), { status: "lapsed", shopAccess: false });
+    await provider.settleHouseholds();
+    expect(byEmail("ana@example.com")!.status).toBe("lapsed");
+    // They join on Zeffy: both are back at once.
+    await provider.applyZeffyMembershipPayment(pay(40, { title: "Maker – Monthly" }));
+    expect(user(MAYA)).toMatchObject({ status: "active", membershipEndsAt: null });
+    expect(byEmail("ana@example.com")).toMatchObject({ status: "active", shopAccess: true });
+  });
+
   it("lets go of someone who buys a membership of their own", async () => {
     const { provider, add, byEmail } = setup();
     await add("Ana");

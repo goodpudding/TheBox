@@ -4877,6 +4877,8 @@ export class MockDataProvider implements DataProvider {
             this.touch(user);
             // They pay for themselves now, so nobody else has to.
             this.leaveHousehold(user.id);
+            // And the family on their own membership can use it again.
+            this.settleHousehold(user.id);
           }
           this.pushAudit({
             action: "membership_applied_zeffy",

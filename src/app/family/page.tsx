@@ -416,7 +416,7 @@ function PayPanel({
               ))
             )}
             <li>
-              Use your own email there: <strong className="break-all">{email}</strong>. That&apos;s how
+              Use your own email there: <strong className="break-words">{email}</strong>. That&apos;s how
               we match it.
             </li>
             <li>Come back here and check.</li>
