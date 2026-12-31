@@ -2,6 +2,7 @@ import type { ZeffyClassNumbers } from "@/lib/zeffy-class-numbers";
 import type { ZeffyPhotos } from "@/lib/zeffy-photos";
 import type { WishlistFundraising } from "./fundraising";
 import type { CalendarNotice } from "@/lib/calendar-notices";
+import type { HouseholdPayment, HouseholdPerson } from "@/lib/household";
 import type { EventPhotoSet } from "@/lib/event-photos";
 import type { HomePromotion } from "@/lib/home-promotions";
 import type { MemberClassCode } from "@/lib/member-class-code";
@@ -158,6 +159,10 @@ export type AuditAction =
   | "booking_paid_zeffy"
   | "booking_created_zeffy"
   | "membership_applied_zeffy"
+  | "household_person_added"
+  | "household_person_removed"
+  | "household_person_on"
+  | "household_paid"
   | "credits_granted"
   | "credits_class_paid"
   | "reservation_overridden"
@@ -508,6 +513,8 @@ export interface CreditWallet {
   userId: string;
   balanceCents: number;
   entries: CreditLedgerEntry[];
+  /** The Maker+ credit of the family they are on, which they may spend too. */
+  shared?: { ownerId: string; ownerName: string; balanceCents: number } | null;
 }
 
 export interface Booking extends Timestamps {
@@ -1089,6 +1096,10 @@ export interface MockFixtureBundle {
   homePromotions: HomePromotion[];
   /** Photos of classes and calendar events. See src/lib/event-photos.ts. */
   eventPhotos: EventPhotoSet[];
+  /** People members added to their own membership. See src/lib/household.ts. */
+  householdPeople: HouseholdPerson[];
+  /** What was paid on Zeffy toward them. */
+  householdPayments: HouseholdPayment[];
   siteInfo: SiteInfo;
   /** Machine prices. See src/lib/rate-card.ts. */
   rateCard: RateCard;

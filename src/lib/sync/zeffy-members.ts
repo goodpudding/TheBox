@@ -1,3 +1,4 @@
+import { syncHouseholdPayments } from "@/lib/sync/zeffy-households";
 import type { DataProvider } from "@/lib/data/provider";
 import type { AuditEvent, User } from "@/lib/data/types";
 import { extractBuyerEmail } from "@/lib/zeffy/apply-payment";
@@ -254,6 +255,8 @@ export async function syncZeffyMembersWith(
   const leave = (why: LeftOut) => {
     leftOut[why] = (leftOut[why] ?? 0) + 1;
   };
+
+  await syncHouseholdPayments(deps.openProvider, payments, campaigns);
 
   let provider: Awaited<ReturnType<MemberSyncDeps["openProvider"]>> | null = null;
   for (const { email, payment } of running) {

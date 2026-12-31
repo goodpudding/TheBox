@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { quoteMachineJob } from "@/lib/credits";
+import { creditToSpend } from "@/lib/household";
+import { creditFor } from "./family-credit";
 import { mapMachineRow, mapUserRow } from "./mappers";
 import { loadRateCard } from "./rate-card";
 
@@ -28,6 +30,7 @@ async function payerFor(userId: string) {
   const row = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const user = mapUserRow(row);
   return {
+    name: user.displayName,
     tier: user.tier,
     shopAccess: user.shopAccess,
     status: user.status,
@@ -127,14 +130,19 @@ export async function recordEquipmentJob(input: {
   });
 
   if (billedCents > 0) {
+    const { ownCents, shared } = await creditFor(input.userId);
+    const fromFamily =
+      shared && creditToSpend(billedCents, ownCents, shared.balanceCents) === "shared";
     await prisma.creditLedgerEntry.create({
       data: {
         id: newId("cl"),
-        userId: input.userId,
+        userId: fromFamily ? shared.ownerId : input.userId,
         kind: "machine",
         amountCents: -billedCents,
         equipmentJobId: job.id,
-        note,
+        // The first person sees who used the family's credit.
+        actorId: fromFamily ? input.userId : null,
+        note: fromFamily ? `${note} · ${payer.name}` : note,
         occurredAt: now,
       },
     });
@@ -198,7 +206,8 @@ export async function refundEquipmentJob(input: {
     await prisma.creditLedgerEntry.create({
       data: {
         id: newId("cl"),
-        userId: job.userId,
+        // Back to the balance that paid, which can be the family's.
+        userId: debit?.userId ?? job.userId,
         kind: "machine_refund",
         amountCents: refundCents,
         equipmentJobId: job.id,

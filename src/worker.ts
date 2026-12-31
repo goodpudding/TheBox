@@ -6,6 +6,7 @@
 import { default as handler } from "../.open-next/worker.js";
 import { useScheduledD1 } from "./lib/db";
 import { lapseEndedMemberships } from "./lib/memberships/lapse";
+import { settleHouseholds } from "./lib/memberships/settle-households";
 import { runClassSync } from "./lib/sync/run";
 import { prunePinRows } from "./lib/workstation/pin-throttle";
 
@@ -31,6 +32,9 @@ const worker = {
           if (lapsed > 0) console.info(JSON.stringify({ cron: "memberships", lapsed }));
           const result = await runClassSync();
           console.info(JSON.stringify({ cron: "zeffy-classes", ...result }));
+          // After the payments are in. Never throws.
+          const settled = await settleHouseholds();
+          if (settled > 0) console.info(JSON.stringify({ cron: "households", settled }));
         } finally {
           useScheduledD1(null);
         }

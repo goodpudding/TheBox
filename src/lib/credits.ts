@@ -591,6 +591,19 @@ export function balanceFromEntries(
   return entries.reduce((sum, e) => sum + e.amountCents, 0);
 }
 
+/**
+ * The most one thing may cost and still be paid with credits. One payment
+ * comes from one balance, their own or the family's, never from both.
+ */
+export function spendableCents(wallet: {
+  balanceCents: number;
+  shared?: { balanceCents: number } | null;
+}): number {
+  return wallet.shared
+    ? Math.max(wallet.balanceCents, wallet.shared.balanceCents)
+    : wallet.balanceCents;
+}
+
 export function classCreditsShortfallMessage(
   balanceCents: number,
   priceCents: number,

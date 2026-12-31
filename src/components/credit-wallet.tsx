@@ -33,6 +33,15 @@ export function CreditWalletPanel({
         a class. If a job runs past zero, you still finish; next month’s
         Membership Plus machine credit pays the debt first.
       </p>
+      {wallet.shared ? (
+        <p className="mt-3 max-w-2xl rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-brown leading-relaxed">
+          <span className="font-display font-semibold">
+            Family credit: {formatMoneyExact(wallet.shared.balanceCents)}
+          </span>{" "}
+          You can spend this too. It comes with {wallet.shared.ownerName}&apos;s Maker+ membership,
+          and the whole family shares it.
+        </p>
+      ) : null}
       {negative ? (
         <p className="mt-3 max-w-2xl text-sm text-brown leading-relaxed">
           Balance is negative from a finished job. The next Membership Plus

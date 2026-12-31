@@ -7,6 +7,7 @@ import {
   billingFor,
   deskChargeHint,
   machineBillingMode,
+  spendableCents,
 } from "@/lib/credits";
 import { isStaffRole } from "@/lib/data/access";
 import type { User } from "@/lib/data/types";
@@ -16,6 +17,7 @@ import {
   mapUserRow,
   mapWaiverRow,
 } from "./mappers";
+import { creditFor } from "./family-credit";
 import { hashKioskPin, isValidPinShape, verifyKioskPin } from "./pin";
 import {
   clearPinAttempts,
@@ -400,11 +402,8 @@ export async function consumeQrChallenge(challengeId: string) {
 }
 
 export async function walletBalanceCents(userId: string): Promise<number> {
-  const entries = await prisma.creditLedgerEntry.findMany({
-    where: { userId, deletedAt: null },
-    select: { amountCents: true },
-  });
-  return entries.reduce((sum, e) => sum + e.amountCents, 0);
+  const { ownCents, shared } = await creditFor(userId);
+  return spendableCents({ balanceCents: ownCents, shared });
 }
 
 /**

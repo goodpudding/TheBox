@@ -17,7 +17,7 @@ import { formatDateTime } from "@/lib/format";
 import { isStillAhead } from "@/lib/time-window";
 import { useNow } from "@/lib/use-now";
 import { formatMoney, formatMoneyExact } from "@/lib/utils";
-import { classCreditsShortfallMessage } from "@/lib/credits";
+import { classCreditsShortfallMessage, spendableCents } from "@/lib/credits";
 import { seatsText } from "@/lib/zeffy-class-numbers";
 import type {
   Certification,
@@ -340,12 +340,12 @@ function ClassDetailBody() {
                   <p className="mt-3 text-sm text-charcoal">
                     Machine credits:{" "}
                     <span className="font-display font-semibold">
-                      {formatMoneyExact(wallet.balanceCents)}
+                      {formatMoneyExact(spendableCents(wallet))}
                     </span>
                     . <TextBlock slug="class-credits-note" as="span" />
                   </p>
                 ) : null}
-                {wallet && wallet.balanceCents >= session.priceCents ? (
+                {wallet && spendableCents(wallet) >= session.priceCents ? (
                   <p className="mt-4">
                     <Button
                       type="button"
@@ -358,7 +358,7 @@ function ClassDetailBody() {
                 ) : wallet ? (
                   <p className="mt-3 text-sm text-brown leading-relaxed">
                     {classCreditsShortfallMessage(
-                      wallet.balanceCents,
+                      spendableCents(wallet),
                       session.priceCents,
                     )}
                   </p>

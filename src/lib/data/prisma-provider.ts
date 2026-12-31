@@ -1004,6 +1004,8 @@ export async function loadBundleFromPrisma(): Promise<MockFixtureBundle> {
     calendarNotices: siteRecords.list("calendarNotices"),
     homePromotions: siteRecords.list("homePromotions"),
     eventPhotos: siteRecords.list("eventPhotos"),
+    householdPeople: siteRecords.list("householdPeople"),
+    householdPayments: siteRecords.list("householdPayments"),
     // A missing or damaged field takes its default, one field at a time.
     rateCard: normalizeRateCard(siteRecords.single("rateCard")),
     // A missing or damaged day takes its default, one day at a time.

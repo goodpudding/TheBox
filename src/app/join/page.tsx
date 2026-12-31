@@ -11,6 +11,7 @@ import { TextBlock } from "@/components/text-block";
 import {
   formatBillingInterval,
   formatMoney,
+  formatPrice,
 } from "@/lib/utils";
 import type {
   ContentPage,
@@ -18,6 +19,7 @@ import type {
   OrgSettings,
   ScholarshipFundSummary,
 } from "@/lib/data";
+import { householdPrices } from "@/lib/household";
 import { openingHoursLines, type OpeningHours } from "@/lib/opening-hours";
 
 export default function JoinPage() {
@@ -67,14 +69,14 @@ export default function JoinPage() {
     "patron",
     "scholarship",
     "shop_steward",
-    "household_addon",
   ];
   const rank = (tier: string) => {
     const index = ladder.indexOf(tier);
     return index === -1 ? ladder.length : index;
   };
   const current = products
-    .filter((p) => p.phase < 3 && p.visibleOnJoin !== false)
+    // Family has a card of its own below: members add people on the Family page.
+    .filter((p) => p.phase < 3 && p.visibleOnJoin !== false && p.tier !== "household_addon")
     .sort((a, b) => rank(a.tier) - rank(b.tier));
   const coming = products.filter((p) => p.phase === 3);
   const payUrl = zeffyPaymentUrl ?? settings?.paymentUrl;
@@ -166,6 +168,7 @@ export default function JoinPage() {
                 }
               />
             ))}
+            <FamilyCard />
           </div>
         </section>
 
@@ -278,6 +281,36 @@ export default function JoinPage() {
         </section>
       </PageShell>
     </div>
+  );
+}
+
+function FamilyCard() {
+  const prices = householdPrices(null);
+  return (
+    <article className="rounded-[1.75rem] border border-border bg-surface/80 p-6 sm:p-8">
+      <p className="eyebrow mb-3">Add-on</p>
+      <h2 className="font-display text-2xl font-semibold text-brown">Family</h2>
+      <p className="mt-2 font-display text-3xl font-semibold text-charcoal">
+        50%
+        <span className="ml-1 text-base font-medium text-secondary">
+          for each additional person
+        </span>
+      </p>
+      <p className="mt-3 text-secondary leading-relaxed">
+        The first person pays their full membership. Each additional adult at home pays 50%:{" "}
+        {formatPrice(prices.adult)} a month, or {formatPrice(prices.community)} at the Community
+        Rate. On Maker+, the whole family shares the $50 credit.
+      </p>
+      <p className="mt-3 text-secondary leading-relaxed">
+        Teenagers can join on their own at the student price. A parent just needs to sign their
+        waiver at the makerspace.
+      </p>
+      <div className="mt-6">
+        <Button asChild>
+          <Link href="/family">Add your family</Link>
+        </Button>
+      </div>
+    </article>
   );
 }
 
