@@ -3,9 +3,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { switchUser } from "./helpers";
 
 /** A picture of the page as a phone shows it, to look at when it changes. */
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, atTheEnd = false) {
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 430, height: 900 });
+  // The narrow page wraps the form into more lines, so scroll it again.
+  if (atTheEnd) await readToTheEnd(page);
   await page.locator("main").screenshot({
     path: `test-results/pictures/${name}.jpg`,
     type: "jpeg",
@@ -52,7 +54,7 @@ test("an adult reads the release form and signs it", async ({ page }) => {
   await readToTheEnd(page);
   await page.getByLabel("Type your full name").fill("Avery Brooks");
   await page.getByRole("checkbox").check();
-  await shot(page, "3-adult-signing");
+  await shot(page, "3-adult-signing", true);
   await page.getByRole("button", { name: "Sign", exact: true }).click();
   await page.waitForURL(/onboarding\/expectations/);
 });
@@ -141,7 +143,7 @@ test("a parent opens the link and signs", async ({ page }) => {
   await page.getByLabel("Your phone number").fill("206-555-9998");
   await page.getByLabel("Type your full name").fill("Pat Brooks");
   await page.getByRole("checkbox", { name: /I have read this form/ }).check();
-  await shot(page, "6-parent");
+  await shot(page, "6-parent", true);
   await page.getByRole("button", { name: "Sign", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Signed, thank you" })).toBeVisible();
   expect(signed).toEqual({

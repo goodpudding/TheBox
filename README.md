@@ -142,9 +142,13 @@ Staff add up to 8 photos per class under **Admin → Classes → a class → Pho
 
 A class staff gave no photos shows its Zeffy banner. The API does not share banners, so the hourly sync reads the address from the public page (`src/lib/sync/zeffy-photos.ts`), 8 pages a run. Zeffy's stock party drawing, and any picture on three or more classes, is left out.
 
-### Members under 18
+### The release form, and members under 18
 
-The waiver step asks everyone whether they are 18 or older. Someone who says no can't sign: a parent signs the paper waiver at the makerspace, and staff record it on the member's page under **Under 18**. Only that makes the waiver every machine, desk, booking and reservation asks for, and a new waiver version needs the parent again. The rows are `SiteRecord`s (`parentWaivers`, `src/lib/parent-waiver.ts`). No age or birth date is kept. Members who signed before this question existed were not asked.
+Everyone signs the makerspace's release form at `/onboarding/waiver`. It is the `waiver` content page, the same wording as the paper form. The first question is whether they are 18 or older.
+
+Someone under 18 can't sign. They enter a parent's email, and the parent signs from the link in it at `/parent-waiver`, with no account. The link works for 14 days, a new one replaces it, and only its hash is stored. A parent can also sign on paper: staff record that on the member's page under **Under 18**. Either one makes the ordinary waiver signature that every machine, desk, booking and reservation asks for, and a new waiver version needs the parent again. No age or birth date is kept.
+
+Staff see each signature on the member's page, with who signed for whom and the exact text. These are `SiteRecord` rows (`parentWaivers`, `waiverTexts`, `waiverSignings`): see `src/lib/parent-waiver.ts` and `src/lib/waiver-signing.ts`. Signatures from before 2027.1 have no text of their own; the 2026.2 text is the unpublished page `waiver-2026-2`.
 
 ### Family on one membership
 
@@ -249,7 +253,7 @@ Create one shared folder, **The Box Website**:
 The Box Website/
   Schedule / Class Catalog   ← existing spreadsheet (classes stay here for now)
   Content/                   ← Google Docs, one per page
-    Waiver                   ← slug "waiver"; rename to "Waiver v2026.2" to bump the version members must re-sign
+    Waiver                   ← slug "waiver"; rename to "Waiver v2027.2" to bump the version members must re-sign
     Hours                    ← slug "hours"
     Policies/                ← one Doc per policy page (Member Expectations, Storage & Abandoned Property, …)
     Learning/<Module>/       ← lesson copy, e.g. Learning/3D Printing/Materials → slug "3d-printing-materials"
@@ -263,7 +267,7 @@ The Box Website/
 
 - **Category** comes from the subfolder under `Content/` (`Policies` → `policy`, `Learning` → `lesson`, `Volunteer`, `Classes`, `FAQ`). Docs directly in `Content/` named `Waiver`, `Hours`, or `FAQ` map to those fixed slugs; any other root Doc is treated as a policy page.
 - **Slug** is the Doc title, slugified (`Member Expectations` → `member-expectations`). Renaming a Doc keeps the same page — pages are keyed on the Drive file id (`ContentPage.googleFileId`).
-- **Version** only changes when you say so: add ` v2026.2` to the Doc title or fill the `version` column in the Content Index. Everything else (typo fixes) keeps the version, so members are not asked to re-sign the waiver for a comma.
+- **Version** only changes when you say so: add ` v2027.2` to the Doc title or fill the `version` column in the Content Index. Everything else (typo fixes) keeps the version, so members are not asked to re-sign the waiver for a comma.
 - **Content Index sheet** (optional) overrides the folder rules per Doc: columns `slug | title | category | doc (id or URL) | published (yes/no) | version`. Use it to unpublish a page without deleting the Doc, or to point at a Doc that lives elsewhere in Drive.
 - A Doc removed from `Content/` is **unpublished**, not deleted, on the next sync.
 - Media folders are flat (subfolders are skipped). Google Docs/Slides dropped into `Flyers/` export as PDF. Each synced folder gets a `drive-manifest.json` listing file → Drive id, modified time, and the file's Drive **Description** (use it for captions / alt text). Unchanged files are not re-downloaded.
