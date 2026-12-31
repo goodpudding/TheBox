@@ -299,8 +299,11 @@ function FamilyCard() {
       <p className="mt-3 text-secondary leading-relaxed">
         The first person pays their full membership. Each additional adult at home pays 50%:{" "}
         {formatPrice(prices.adult)} a month, or {formatPrice(prices.community)} at the Community
-        Rate. On Maker+, the whole family shares the $50 credit. Anyone under 18 joins at the shop
-        with a parent.
+        Rate. On Maker+, the whole family shares the $50 credit.
+      </p>
+      <p className="mt-3 text-secondary leading-relaxed">
+        Teenagers can join on their own at the student price. A parent just needs to sign their
+        waiver at the makerspace.
       </p>
       <div className="mt-6">
         <Button asChild>

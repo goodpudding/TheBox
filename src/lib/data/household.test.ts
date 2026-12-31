@@ -103,7 +103,7 @@ describe("adding family", () => {
     const input = { firstName: "Ana", lastName: "Chen", email: "ana@example.com", rate: "adult" as const };
     await expect(
       provider.addHouseholdPerson(MAYA, { ...input, isAdult: false }),
-    ).rejects.toThrow("joins at the shop with a parent");
+    ).rejects.toThrow("Teenagers can join on their own");
     await expect(
       provider.addHouseholdPerson(MAYA, { ...input, email: MAYA_EMAIL.toUpperCase(), isAdult: true }),
     ).rejects.toThrow("email address of their own");

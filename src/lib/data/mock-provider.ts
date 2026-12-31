@@ -5015,7 +5015,7 @@ export class MockDataProvider implements DataProvider {
       throw new Error("You need a running membership of your own to add family.");
     }
     if (input.isAdult !== true) {
-      throw new Error("Only people 18 or older can be added here. Anyone under 18 joins at the shop with a parent.");
+      throw new Error("Only people 18 or older can be added here. Teenagers can join on their own at the student price, and a parent signs their waiver at the makerspace.");
     }
     if (input.rate !== "adult" && input.rate !== "community") {
       throw new Error("Choose Adult or Community Rate.");

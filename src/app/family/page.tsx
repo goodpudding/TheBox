@@ -360,7 +360,8 @@ function FamilyBody() {
       ) : null}
 
       <p className="mt-8 max-w-2xl text-sm text-secondary">
-        Anyone under 18 joins at the shop with a parent.
+        Teenagers can join on their own at the student price. A parent just needs to sign their
+        waiver at the makerspace.
       </p>
     </PageShell>
   );

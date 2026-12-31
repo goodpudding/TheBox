@@ -144,7 +144,7 @@ A class staff gave no photos shows its Zeffy banner. The API does not share bann
 
 ### Family on one membership
 
-A member adds the adults they live with on `/family`. Each person gets an account and signs their own waiver. The rules are in `src/lib/household.ts`. The first person pays their full membership and each additional person pays 50%: $20 a month, or $10 at the Community Rate. Nobody under 18.
+A member adds the adults they live with on `/family`. Each person gets an account and signs their own waiver. The rules are in `src/lib/household.ts`. The first person pays their full membership and each additional person pays 50%: $20 a month, or $10 at the Community Rate. Nobody under 18: teenagers join on their own at the student price.
 
 - `HOUSEHOLD_PRICE_BASE` says what the 50% is taken from: the ordinary price, or the first person's own plan.
 - On Maker+ the first person's $50 credit is one balance for the whole family. Someone's own credit is spent first, then the family's, and one cost never comes from both. A cost neither covers stays with the person who made it. The ledger line sits on the first person's balance and names who spent it. Refunds go back to the balance that paid, and sharing stops when a person is off the list or not paid for.

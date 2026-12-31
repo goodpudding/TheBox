@@ -6,7 +6,8 @@ import { isStillAhead } from "@/lib/time-window";
  * their full membership. Each additional person pays half, on Zeffy, and gets
  * an account of their own with their own waiver.
  *
- * Only adults for now. Anyone under 18 joins at the shop with a parent.
+ * Only adults for now. Teenagers join on their own at the student price, and a
+ * parent signs their waiver at the makerspace.
  */
 export type HouseholdRate = "adult" | "community";
 

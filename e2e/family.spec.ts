@@ -63,7 +63,7 @@ test.describe("family", () => {
     await page.goto("/family");
     await switchUser(page, "Maya Chen");
     await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
-    await expect(page.getByText("Anyone under 18 joins at the shop with a parent.")).toBeVisible();
+    await expect(page.getByText("Teenagers can join on their own at the student price.")).toBeVisible();
     const first = page.locator("main li").first();
     await expect(first).toContainText("Maya Chen");
     await expect(first).toContainText("full price · $40 a month");
