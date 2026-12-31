@@ -65,13 +65,6 @@ jobs:
           # The kiosk tests must run here. Without this they skip when the
           # database is missing, and a broken setup would pass unnoticed.
           E2E_WORKSTATION: "1"
-      - name: Pictures of the waiver pages
-        if: always()
-        run: |
-          for f in test-results/pictures/[1-8]-*.jpg; do
-            echo "PICTURE $(basename "$f")"
-            base64 -w 3000 "$f" | sed 's/^/PIC:/'
-          done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
