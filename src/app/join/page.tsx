@@ -11,6 +11,7 @@ import { TextBlock } from "@/components/text-block";
 import {
   formatBillingInterval,
   formatMoney,
+  formatPrice,
 } from "@/lib/utils";
 import type {
   ContentPage,
@@ -18,7 +19,7 @@ import type {
   OrgSettings,
   ScholarshipFundSummary,
 } from "@/lib/data";
-import { HOUSEHOLD_RATES } from "@/lib/household";
+import { householdPrices } from "@/lib/household";
 import { openingHoursLines, type OpeningHours } from "@/lib/opening-hours";
 
 export default function JoinPage() {
@@ -284,18 +285,22 @@ export default function JoinPage() {
 }
 
 function FamilyCard() {
+  const prices = householdPrices(null);
   return (
     <article className="rounded-[1.75rem] border border-border bg-surface/80 p-6 sm:p-8">
       <p className="eyebrow mb-3">Add-on</p>
       <h2 className="font-display text-2xl font-semibold text-brown">Family</h2>
       <p className="mt-2 font-display text-3xl font-semibold text-charcoal">
-        {formatMoney(HOUSEHOLD_RATES.adult.priceCents)}
-        <span className="ml-1 text-base font-medium text-secondary">/ month each</span>
+        50%
+        <span className="ml-1 text-base font-medium text-secondary">
+          for each additional person
+        </span>
       </p>
       <p className="mt-3 text-secondary leading-relaxed">
-        Add the adults you live with to your own membership. It&apos;s{" "}
-        {formatMoney(HOUSEHOLD_RATES.community.priceCents)} a month for anyone who qualifies for the
-        Community Rate. Anyone under 18 joins at the shop with a parent.
+        The first person pays their full membership. Each additional adult at home pays 50%:{" "}
+        {formatPrice(prices.adult)} a month, or {formatPrice(prices.community)} at the Community
+        Rate. On Maker+, the whole family shares the $50 credit. Anyone under 18 joins at the shop
+        with a parent.
       </p>
       <div className="mt-6">
         <Button asChild>

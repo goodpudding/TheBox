@@ -513,6 +513,8 @@ export interface CreditWallet {
   userId: string;
   balanceCents: number;
   entries: CreditLedgerEntry[];
+  /** The Maker+ credit of the family they are on, which they may spend too. */
+  shared?: { ownerId: string; ownerName: string; balanceCents: number } | null;
 }
 
 export interface Booking extends Timestamps {

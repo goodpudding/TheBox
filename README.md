@@ -144,9 +144,11 @@ A class staff gave no photos shows its Zeffy banner. The API does not share bann
 
 ### Family on one membership
 
-A member adds the adults they live with on `/family`. Each person gets an account and signs their own waiver. The rules are in `src/lib/household.ts`: $20 a month for each adult, $10 at the Community Rate, and nobody under 18.
+A member adds the adults they live with on `/family`. Each person gets an account and signs their own waiver. The rules are in `src/lib/household.ts`. The first person pays their full membership and each additional person pays 50%: $20 a month, or $10 at the Community Rate. Nobody under 18.
 
-- The member pays on Zeffy, on top of their own membership. A payment counts when the name of its option has the word **Household** in it and the buyer's email is the member's or the person's own. An option with **Family total** in its name is shown as the one where they type the amount.
+- `HOUSEHOLD_PRICE_BASE` says what the 50% is taken from: the ordinary price, or the first person's own plan.
+- On Maker+ the first person's $50 credit is one balance for the whole family. Someone's own credit is spent first, then the family's, and one cost never comes from both. A cost neither covers stays with the person who made it. The ledger line sits on the first person's balance and names who spent it. Refunds go back to the balance that paid, and sharing stops when a person is off the list or not paid for.
+- The member pays for them on Zeffy, on top of their own membership. A payment counts when the name of its option has the word **Household** in it and the buyer's email is the member's or the person's own. An option with **Family total** in its name is shown as the one where they type the amount.
 - Access starts when the running payments cover the whole list. With less, nobody new gets in, and the people already in stay as far as the money reaches.
 - It ends 21 days after the last paid month, when the member's own membership ends, or when they take the person off. Taking someone off does not change the payment on Zeffy.
 - People and payments are `SiteRecord` rows (`householdPeople`, `householdPayments`). The hourly run counts the payments, then `settleHouseholds` puts everyone's access right.

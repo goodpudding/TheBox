@@ -64,13 +64,17 @@ test.describe("family", () => {
     await switchUser(page, "Maya Chen");
     await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
     await expect(page.getByText("Anyone under 18 joins at the shop with a parent.")).toBeVisible();
-    await shot(page, "1-empty");
+    const first = page.locator("main li").first();
+    await expect(first).toContainText("Maya Chen");
+    await expect(first).toContainText("full price · $40 a month");
+    await shot(page, "1-first-person");
 
     await addPerson(page, "Ana", "Chen");
     await addPerson(page, "Ben", "Chen");
     await addPerson(page, "Cam", "Chen");
     await addPerson(page, "Rosa", "Chen", true);
-    await expect(page.getByRole("heading", { name: "$70 a month to pay" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "$110 a month for the whole family" })).toBeVisible();
+    await expect(page.getByText("4 additional people at 50%")).toBeVisible();
     await expect(page.getByText("type $70")).toBeVisible();
     await expect(page.getByRole("link", { name: "Pay $70 a month on Zeffy" })).toHaveAttribute(
       "href",
@@ -81,21 +85,46 @@ test.describe("family", () => {
 
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Take Cam off" }).click();
-    await expect(page.getByRole("heading", { name: "$50 a month to pay" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "$90 a month for the whole family" })).toBeVisible();
   });
 
   test("someone added later waits for the rest, and the others keep their access", async ({ page }) => {
     await sellFamilyTotal(page);
     await page.goto("/family");
     await switchUser(page, "Nova Park");
-    await expect(page.getByRole("heading", { name: "Paid: $20 a month for your family" })).toBeVisible();
-    await shot(page, "3-paid");
+    await expect(page.getByRole("heading", { name: "$60 a month for the whole family" })).toBeVisible();
+    await expect(page.getByText("Everyone is paid for.", { exact: false })).toBeVisible();
     await addPerson(page, "Rosa", "Park", true);
-    await expect(page.getByRole("heading", { name: "$10 more a month to pay" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "$70 a month for the whole family" })).toBeVisible();
     const people = page.locator("main li").filter({ hasText: "@example.com" });
     await expect(people.filter({ hasText: "Skye" }).getByText("Paid", { exact: true })).toBeVisible();
     await expect(people.filter({ hasText: "Rosa" }).getByText("Not paid yet")).toBeVisible();
-    await shot(page, "4-added-later");
+    await expect(page.getByText("type $10")).toBeVisible();
+    await shot(page, "3-added-later");
+  });
+
+  test("a Maker+ family sees the one credit they share", async ({ page }) => {
+    await sellFamilyTotal(page);
+    await page.goto("/admin/members");
+    await switchUser(page, "Avery Admin");
+    await page.locator("main").getByRole("link", { name: "Nova Park" }).click();
+    await page.getByLabel("Membership", { exact: true }).selectOption({ label: "Maker Pro" });
+    await page.getByRole("button", { name: "Save membership and access" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    await page.getByLabel("Amount (USD)").fill("50");
+    await page.getByRole("button", { name: "Grant / adjust" }).click();
+    await expect(page.locator("main").getByText("$50.00").first()).toBeVisible();
+
+    await switchUser(page, "Nova Park");
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("button", { name: /^You/ })
+      .click();
+    await page.getByRole("menuitem", { name: "Family" }).click();
+    await expect(page.locator("main li").first()).toContainText("Maker+, full price · $75 a month");
+    await expect(page.getByText("Shared Maker+ credit: $50.00")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "$95 a month for the whole family" })).toBeVisible();
+    await shot(page, "4-maker-plus");
   });
 
   test("someone without a membership of their own can't start one", async ({ page }) => {
@@ -109,7 +138,7 @@ test.describe("family", () => {
     await page.goto("/join");
     await switchUser(page, "Maya Chen");
     const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Family", exact: true }) });
-    await expect(card).toContainText("$20");
+    await expect(card).toContainText("$20 a month, or $10 at the Community Rate");
     await card.getByRole("link", { name: "Add your family" }).click();
     await expect(page).toHaveURL(/\/family$/);
     await page

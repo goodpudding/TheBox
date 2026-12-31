@@ -10,6 +10,8 @@ const users = new Map<string, Row>();
 let storedCard: string | null = null;
 const jobs: Row[] = [];
 const ledger: Row[] = [];
+/** Rows of the family lists. */
+const family: Row[] = [];
 const cardReads = vi.fn();
 
 vi.mock("@/lib/db", () => ({
@@ -21,20 +23,36 @@ vi.mock("@/lib/db", () => ({
         if (!row) throw new Error("No user");
         return row;
       },
+      findUnique: async ({ where }: { where: { id: string } }) => users.get(where.id) ?? null,
     },
     siteRecord: {
+      findMany: async () => family.map((row) => ({ data: JSON.stringify(row) })),
       findUnique: async (args: { where: { id: string } }) => {
         cardReads(args.where.id);
         return storedCard === null ? null : { id: args.where.id, data: storedCard };
       },
     },
     equipmentJob: {
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const job = jobs.find((j) => j.id === where.id);
+        return job
+          ? {
+              ...job,
+              machine: machines.get(String(job.machineId)),
+              creditLedgerEntries: ledger.filter((e) => e.equipmentJobId === job.id),
+            }
+          : null;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: Row }) =>
+        Object.assign(jobs.find((j) => j.id === where.id)!, data),
       create: async ({ data }: { data: Row }) => {
         jobs.push(data);
         return data;
       },
     },
     creditLedgerEntry: {
+      findMany: async ({ where }: { where: { userId: string } }) =>
+        ledger.filter((e) => e.userId === where.userId),
       create: async ({ data }: { data: Row }) => {
         ledger.push(data);
         return data;
@@ -106,6 +124,7 @@ beforeEach(() => {
   users.clear();
   jobs.length = 0;
   ledger.length = 0;
+  family.length = 0;
   cardReads.mockReset();
   storedCard = null;
   machines.set("m-laser", machine("m-laser", "Glowforge Laser", "laser"));
@@ -179,5 +198,51 @@ describe("recordEquipmentJob", () => {
       ...({ filamentCentsPerKg: 1, billedCents: 0, rates: { filamentCentsPerKg: 1 } } as object),
     });
     expect(job.billedCents).toBe(156);
+  });
+});
+
+describe("a family sharing Maker+ credit", () => {
+  const LASER_HOUR = { machineId: "m-laser", runtimeSeconds: 3600 };
+  beforeEach(() => {
+    machines.set("m-laser", machine("m-laser", "Laser cutter", "laser"));
+    users.set("first", user("first", "maker_pro"));
+    users.set("ana", { ...user("ana", "household_addon"), displayName: "Ana Chen" });
+    family.push({
+      id: "first.ana",
+      userId: "ana",
+      primaryUserId: "first",
+      removedAt: null,
+      activeUntil: "2026-11-30T00:00:00Z",
+    });
+    ledger.push({ userId: "first", kind: "membership_grant", amountCents: 5000 });
+  });
+  const balance = (id: string) =>
+    ledger.filter((e) => e.userId === id).reduce((sum, e) => sum + Number(e.amountCents), 0);
+
+  it("charges the shared balance, names who used it, and refunds it there", async () => {
+    const { walletBalanceCents } = await import("./server");
+    expect(await walletBalanceCents("ana")).toBe(5000);
+    const job = await send({ userId: "ana", ...LASER_HOUR });
+    expect(job.billedCents).toBeGreaterThan(0);
+    expect(balance("first")).toBe(5000 - job.billedCents!);
+    expect(balance("ana")).toBe(0);
+    expect(ledger.at(-1)).toMatchObject({ userId: "first", actorId: "ana" });
+    expect(String(ledger.at(-1)!.note)).toContain("Ana Chen");
+    family[0]!.removedAt = "2026-10-15T18:30:00Z";
+    const { refundEquipmentJob } = await import("./jobs");
+    await refundEquipmentJob({ jobId: job.id, actorId: "staff" });
+    expect(balance("first")).toBe(5000);
+    expect(balance("ana")).toBe(0);
+  });
+
+  it("charges the person once the shared credit does not cover it, or they are off the list", async () => {
+    ledger[0]!.amountCents = 1;
+    const job = await send({ userId: "ana", ...LASER_HOUR });
+    expect(balance("first")).toBe(1);
+    expect(balance("ana")).toBe(-job.billedCents!);
+    ledger[0]!.amountCents = 5000;
+    family[0]!.removedAt = "2026-10-15T18:30:00Z";
+    await send({ userId: "ana", ...LASER_HOUR });
+    expect(balance("first")).toBe(5000);
   });
 });

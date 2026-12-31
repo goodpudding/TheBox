@@ -52,6 +52,11 @@ export function formatMoney(cents: number): string {
   }).format(cents / 100);
 }
 
+/** "$20" for a round amount, "$37.50" otherwise. */
+export function formatPrice(cents: number): string {
+  return cents % 100 === 0 ? formatMoney(cents) : formatMoneyExact(cents);
+}
+
 /** Wallet / ledger amounts — keep cents when they aren't whole dollars. */
 export function formatMoneyExact(cents: number): string {
   return new Intl.NumberFormat("en-US", {

@@ -399,6 +399,139 @@ describe("changes afterwards", () => {
   });
 });
 
+describe("the first person and the price", () => {
+  it("puts the first person on top at their full price, apart from what is still to pay", async () => {
+    const { provider, add, user } = setup();
+    await add("Ana");
+    await add("Dot", "community");
+    expect(await provider.getHousehold(MAYA)).toMatchObject({
+      first: { name: "Maya Chen", tier: "maker", planCents: 4000, yearly: false, paidThrough: null },
+      prices: { adult: 2000, community: 1000 },
+      people: [{ priceCents: 2000 }, { priceCents: 1000 }],
+      totalCents: 3000,
+      owedCents: 3000,
+      sharedCreditCents: null,
+    });
+    user(MAYA).membershipEndsAt = "2027-01-20T07:59:59.000Z";
+    expect((await provider.getHousehold(MAYA)).first?.paidThrough).toBe("2027-01-20T07:59:59.000Z");
+  });
+});
+
+describe("sharing the Maker+ credit", () => {
+  async function plusFamily() {
+    const all = setup();
+    const { provider, bundle, add, byEmail, user } = all;
+    user(MAYA).tier = "maker_pro";
+    bundle.creditLedgerEntries = [];
+    // The month's credit comes with the first person's own payment.
+    await provider.applyZeffyMembershipPayment(pay(75, { title: "Maker+ – Monthly" }));
+    const { personId } = await add("Ana");
+    await add("Ben");
+    const ana = byEmail("ana@example.com")!;
+    const ben = byEmail("ben@example.com")!;
+    for (const person of [ana, ben]) {
+      person.profileComplete = true;
+      bundle.waiverSignatures.push({
+        ...bundle.waiverSignatures[0]!,
+        id: `w-${person.id}`,
+        userId: person.id,
+        version: bundle.settings.currentWaiverVersion,
+      });
+      const page = bundle.contentPages.find(
+        (c) => c.slug === bundle.settings.memberExpectationsPolicySlug && c.published,
+      );
+      bundle.policyAcknowledgements.push({
+        ...bundle.policyAcknowledgements[0]!,
+        id: `a-${person.id}`,
+        userId: person.id,
+        policySlug: bundle.settings.memberExpectationsPolicySlug,
+        version: page?.version ?? bundle.settings.currentWaiverVersion,
+      });
+    }
+    const book = (userId: string, dollars: number) => {
+      const session = bundle.classSessions[0]!;
+      session.priceCents = dollars * 100;
+      session.startsAt = "2027-03-01T20:00:00Z";
+      session.endsAt = "2027-03-01T22:00:00Z";
+      const id = `b-${userId}-${bundle.bookings.length}`;
+      bundle.bookings.push({
+        id,
+        classSessionId: session.id,
+        userId,
+        status: "awaiting_payment",
+        createdAt: NOW.toISOString(),
+        updatedAt: NOW.toISOString(),
+      });
+      return id;
+    };
+    const balance = async (id: string) => (await provider.getCreditWallet(id)).balanceCents;
+    return { ...all, ana, ben, personId, book, balance };
+  }
+
+  it("is one $50 for everyone, and nobody gets a second", async () => {
+    const { provider, ana, ben, balance } = await plusFamily();
+    expect(await balance(MAYA)).toBe(5000);
+    // Not before they are paid for.
+    expect((await provider.getCreditWallet(ana.id)).shared).toBeNull();
+    await provider.applyZeffyMembershipPayment(pay(40));
+    expect(await balance(MAYA)).toBe(5000);
+    for (const person of [ana, ben]) {
+      expect(await provider.getCreditWallet(person.id)).toMatchObject({
+        balanceCents: 0,
+        entries: [],
+        shared: { ownerName: "Maya Chen", balanceCents: 5000 },
+      });
+      expect((await provider.getHousehold(person.id)).sharedCreditCents).toBe(5000);
+    }
+    expect((await provider.getHousehold(MAYA)).sharedCreditCents).toBe(5000);
+  });
+
+  it("goes down for everyone when one person spends it, and says who did", async () => {
+    const { provider, ana, ben, balance, book } = await plusFamily();
+    await provider.applyZeffyMembershipPayment(pay(40));
+    const booking = book(ana.id, 30);
+    await provider.payBookingWithCredits(booking, ana.id);
+    expect(await balance(MAYA)).toBe(2000);
+    const used = (await provider.getCreditWallet(MAYA)).entries.find((e) => e.kind === "class");
+    expect(used).toMatchObject({
+      amountCents: -3000,
+      actorId: ana.id,
+      note: expect.stringContaining("by Ana Chen"),
+    });
+    expect((await provider.getCreditWallet(ben.id)).shared?.balanceCents).toBe(2000);
+    // What is left does not cover this one, so nothing is spent.
+    await expect(provider.payBookingWithCredits(book(ben.id, 30), ben.id)).rejects.toThrow("$20.00");
+    expect(await balance(MAYA)).toBe(2000);
+    // A cancelled class goes back to the balance that paid, even after Ana left the list.
+    await provider.cancel(booking, ana.id);
+    expect(await balance(MAYA)).toBe(5000);
+    expect(await balance(ana.id)).toBe(0);
+  });
+
+  it("stops when a person leaves the list, and keeps what is theirs", async () => {
+    const { provider, bundle, ana, ben, balance, book, personId } = await plusFamily();
+    await provider.applyZeffyMembershipPayment(pay(40));
+    await provider.adminGrantCredits({ userId: ana.id, amountCents: 700, actorId: "u-admin" });
+    const booking = book(ana.id, 30);
+    await provider.payBookingWithCredits(booking, ana.id);
+    await provider.removeHouseholdPerson(MAYA, personId);
+    expect(await provider.getCreditWallet(ana.id)).toMatchObject({ balanceCents: 700, shared: null });
+    expect((await provider.getCreditWallet(ben.id)).shared?.balanceCents).toBe(2000);
+    await provider.cancel(booking, ana.id);
+    expect(await balance(MAYA)).toBe(5000);
+    expect(await balance(ana.id)).toBe(700);
+    expect(bundle.creditLedgerEntries.filter((e) => e.kind === "membership_grant")).toHaveLength(1);
+  });
+
+  it("is not shared on any other plan", async () => {
+    const { provider, user, ana } = await plusFamily();
+    await provider.applyZeffyMembershipPayment(pay(40));
+    user(MAYA).tier = "maker";
+    expect((await provider.getCreditWallet(ana.id)).shared).toBeNull();
+    expect((await provider.getHousehold(MAYA)).sharedCreditCents).toBeNull();
+  });
+});
+
 describe("who can reach it", () => {
   const call = async (method: string, args: unknown[], as = MAYA) => {
     const provider = new MockDataProvider(loadFixtures(), as);

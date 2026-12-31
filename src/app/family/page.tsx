@@ -15,15 +15,21 @@ import {
   HOUSEHOLD_MAX,
   HOUSEHOLD_RATES,
   householdPayPlan,
+  householdPrices,
+  type HouseholdFirstPerson,
   type HouseholdPersonView,
   type HouseholdRate,
   type HouseholdView,
 } from "@/lib/household";
-import { formatMoney } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
+import { formatMoneyExact, formatPrice, formatTier } from "@/lib/utils";
 
 const RATES: { rate: HouseholdRate; note: string }[] = [
   { rate: "adult", note: "18 or older" },
-  { rate: "community", note: "18 or older, for a senior, a student or anyone the full price would keep out" },
+  {
+    rate: "community",
+    note: "18 or older, for a senior, a student or anyone who would find the full price hard to pay",
+  },
 ];
 
 export default function FamilyPage() {
@@ -93,6 +99,7 @@ function FamilyBody() {
   }, [provider]);
 
   if (!currentUser || !userId) return null;
+  const prices = view?.prices ?? householdPrices(null);
 
   /** Runs one change, then shows what it came to. */
   async function run(work: () => Promise<string>, fallback: string): Promise<boolean> {
@@ -173,7 +180,7 @@ function FamilyBody() {
       <PageHero
         eyebrow="Your membership"
         title="Family"
-        description={`Add the people you live with. Each adult is ${formatMoney(HOUSEHOLD_RATES.adult.priceCents)} a month, or ${formatMoney(HOUSEHOLD_RATES.community.priceCents)} at the Community Rate. Everyone gets their own sign-in and signs their own waiver.`}
+        description={`Add the people you live with. The first person pays their full membership, and each additional person pays 50%: ${formatPrice(prices.adult)} a month, or ${formatPrice(prices.community)} at the Community Rate.`}
       />
 
       {notice ? (
@@ -199,6 +206,9 @@ function FamilyBody() {
         <p className="mt-10 max-w-2xl text-charcoal">
           You&apos;re on {view.primaryName ?? "a member"}&apos;s family membership. They look after
           the list and the payment.
+          {view.sharedCreditCents !== null
+            ? ` You share their Maker+ credit: ${formatMoneyExact(view.sharedCreditCents)} is left for the whole family.`
+            : ""}
         </p>
       ) : null}
 
@@ -215,10 +225,11 @@ function FamilyBody() {
         </div>
       ) : null}
 
-      {view && view.people.length > 0 ? (
+      {view && view.first && (view.role === "primary" || view.people.length > 0) ? (
         <section className="mt-10 max-w-2xl">
           <h2 className="font-display text-xl font-semibold text-brown">Your family</h2>
           <ul className="mt-4 space-y-3">
+            <FirstPerson first={view.first} running={view.role === "primary"} />
             {view.people.map((person) => (
               <li key={person.id} className="rounded-2xl border border-border bg-surface px-5 py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -226,7 +237,7 @@ function FamilyBody() {
                     {person.firstName} {person.lastName}
                   </p>
                   <p className="text-charcoal">
-                    {HOUSEHOLD_RATES[person.rate].label} · {formatMoney(person.priceCents)} a month
+                    {HOUSEHOLD_RATES[person.rate].label}, 50% · {formatPrice(person.priceCents)} a month
                   </p>
                 </div>
                 <p className="text-sm break-all text-secondary">{person.email}</p>
@@ -262,6 +273,17 @@ function FamilyBody() {
               </li>
             ))}
           </ul>
+          {view.sharedCreditCents !== null ? (
+            <p className="mt-4 rounded-2xl border border-border bg-surface px-5 py-4 text-charcoal">
+              <span className="font-display font-semibold text-brown">
+                Shared Maker+ credit: {formatMoneyExact(view.sharedCreditCents)}
+              </span>
+              <span className="block text-sm text-secondary">
+                Your $50 a month is one balance for the whole family. Everyone who is paid for can
+                use it.
+              </span>
+            </p>
+          ) : null}
         </section>
       ) : null}
 
@@ -278,7 +300,7 @@ function FamilyBody() {
       {view?.role === "primary" && view.people.length < HOUSEHOLD_MAX ? (
         <form onSubmit={(e) => void onAdd(e)} className="mt-12 max-w-2xl space-y-5">
           <h2 className="font-display text-xl font-semibold text-brown">
-            {view.people.length > 0 ? "Add someone else" : "Add someone"}
+            Add an additional person
           </h2>
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
@@ -320,8 +342,7 @@ function FamilyBody() {
                 />
                 <span>
                   <span className="font-display font-semibold text-brown">
-                    {HOUSEHOLD_RATES[rate].label}, {formatMoney(HOUSEHOLD_RATES[rate].priceCents)} a
-                    month
+                    {HOUSEHOLD_RATES[rate].label}, {formatPrice(prices[rate])} a month
                   </span>
                   <span className="block text-sm text-secondary">{note}</span>
                 </span>
@@ -358,73 +379,88 @@ function PayPanel({
   pending: boolean;
   onCheck: () => void;
 }) {
-  const { totalCents, paidCents, owedCents } = view;
-  const box = "mt-6 max-w-2xl rounded-2xl border border-primary/30 bg-primary/10 px-5 py-5 text-brown";
+  const { first, totalCents, paidCents, owedCents, people } = view;
+  // A year paid at once does not add up with monthly amounts.
+  const wholeCents =
+    first?.planCents && !first.yearly ? first.planCents + totalCents : null;
+  const count = people.length;
+  const extra = `${count} additional ${count === 1 ? "person" : "people"} at 50%`;
+  const plan = householdPayPlan(people.filter((p) => !p.paid), owedCents, products);
 
-  if (owedCents === 0) {
-    return (
-      <section className={box}>
-        <h2 className="font-display text-lg font-semibold">
-          Paid: {formatMoney(totalCents)} a month for your family
-        </h2>
-        {paidCents > totalCents ? (
-          <p className="mt-2">
-            You&apos;re paying {formatMoney(paidCents)} a month, which is{" "}
-            {formatMoney(paidCents - totalCents)} more than your list costs. You can add someone, or
-            cancel a payment in your Zeffy account and set up a smaller one.
-          </p>
-        ) : (
-          <p className="mt-2">
-            It renews on Zeffy each month, on top of your own membership.
-          </p>
-        )}
-      </section>
-    );
-  }
-
-  const plan = householdPayPlan(view.people.filter((p) => !p.paid), owedCents, products);
   return (
-    <section className={box} aria-labelledby="family-pay">
+    <section
+      aria-labelledby="family-pay"
+      className="mt-6 max-w-2xl rounded-2xl border border-primary/30 bg-primary/10 px-5 py-5 text-brown"
+    >
       <h2 id="family-pay" className="font-display text-lg font-semibold">
-        {paidCents > 0
-          ? `${formatMoney(owedCents)} more a month to pay`
-          : `${formatMoney(owedCents)} a month to pay`}
+        {wholeCents !== null
+          ? `${formatPrice(wholeCents)} a month for the whole family`
+          : `${formatPrice(totalCents)} a month for ${extra}`}
       </h2>
-      <p className="mt-2">
-        {paidCents > 0
-          ? `Your family comes to ${formatMoney(totalCents)} a month and ${formatMoney(paidCents)} is paid. New people get shop access when the rest is paid. Keep the payment you have, and add this one.`
-          : "This is on top of your own membership. Your family gets shop access when the full amount is paid."}
-      </p>
-      {plan.kind === "ask" ? (
+      <dl className="mt-3 divide-y divide-primary/25">
+        {wholeCents !== null ? (
+          <PayLine
+            label="You, full membership"
+            note={
+              first?.paidThrough
+                ? `Paid through ${formatDate(first.paidThrough)}`
+                : "Already paid, separately"
+            }
+            cents={first!.planCents!}
+          />
+        ) : null}
+        <PayLine label={extra} cents={totalCents} />
+        {paidCents > 0 && owedCents > 0 ? (
+          <PayLine label="Already paid for them" cents={-paidCents} />
+        ) : null}
+        <PayLine label={owedCents > 0 ? "To pay now" : "Nothing to pay now"} cents={owedCents} strong />
+      </dl>
+
+      {owedCents === 0 ? (
+        <p className="mt-3">
+          {paidCents > totalCents
+            ? `You're paying ${formatPrice(paidCents)} a month for your additional people, which is ${formatPrice(paidCents - totalCents)} more than they cost. You can add someone, or cancel a payment in your Zeffy account and set up a smaller one.`
+            : "Everyone is paid for. It renews on Zeffy each month, apart from your own membership."}
+        </p>
+      ) : (
+        <p className="mt-3">
+          {paidCents > 0
+            ? "New people get shop access when the rest is paid. Keep the payment you have, and add this one."
+            : "Your family gets shop access when the full amount is paid."}
+        </p>
+      )}
+
+      {owedCents > 0 && plan.kind === "ask" ? (
         <p className="mt-4">
           You can&apos;t pay this amount online yet. Ask us at the shop and we&apos;ll set it up.
         </p>
-      ) : (
+      ) : null}
+      {owedCents > 0 && plan.kind !== "ask" ? (
         <>
           <ol className="mt-4 list-decimal space-y-2 pl-5">
             {plan.kind === "typed" ? (
               <li>
                 On Zeffy, choose <strong>{plan.name}</strong> and type{" "}
-                <strong>{formatMoney(plan.amountCents)}</strong>.
+                <strong>{formatPrice(plan.amountCents)}</strong>.
               </li>
             ) : (
               plan.payments.map((p) => (
                 <li key={p.name}>
-                  On Zeffy, buy <strong>{p.name}</strong> ({formatMoney(p.priceCents)} a month)
+                  On Zeffy, buy <strong>{p.name}</strong> ({formatPrice(p.priceCents)} a month)
                   {p.count === 1 ? " once." : ` ${p.count} times, once for each person.`}
                 </li>
               ))
             )}
             <li>
-              Use your own email there: <strong className="break-words">{email}</strong>. That&apos;s how
-              we match it.
+              Use your own email there: <strong className="break-words">{email}</strong>. That&apos;s
+              how we match it.
             </li>
             <li>Come back here and check.</li>
           </ol>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button asChild>
               <a href={plan.url} target="_blank" rel="noopener noreferrer">
-                Pay {formatMoney(owedCents)} a month on Zeffy
+                Pay {formatPrice(owedCents)} a month on Zeffy
               </a>
             </Button>
             <Button type="button" variant="outline" disabled={pending} onClick={onCheck}>
@@ -432,7 +468,67 @@ function PayPanel({
             </Button>
           </div>
         </>
-      )}
+      ) : null}
     </section>
   );
+}
+
+function PayLine({
+  label,
+  note,
+  cents,
+  strong,
+}: {
+  label: string;
+  note?: string;
+  cents: number;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      className={`flex items-baseline justify-between gap-4 py-2 ${strong ? "font-display text-lg font-semibold" : ""}`}
+    >
+      <dt>
+        {label}
+        {note ? <span className="block text-sm text-secondary">{note}</span> : null}
+      </dt>
+      <dd className="whitespace-nowrap">
+        {cents < 0 ? `−${formatPrice(-cents)}` : formatPrice(cents)}
+      </dd>
+    </div>
+  );
+}
+
+/** The member themselves, on top of the list: they pay their own plan in full. */
+function FirstPerson({ first, running }: { first: HouseholdFirstPerson; running: boolean }) {
+  const price = !first.planCents
+    ? null
+    : first.yearly
+      ? `${formatPrice(first.planCents * 10)} a year`
+      : `${formatPrice(first.planCents)} a month`;
+  return (
+    <li className="rounded-2xl border-2 border-primary/40 bg-surface px-5 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="font-display text-lg font-semibold text-brown">{first.name}</p>
+        <p className="text-charcoal">
+          {planName(first.tier)}, full price{price ? ` · ${price}` : ""}
+        </p>
+      </div>
+      <p className="text-sm text-secondary">First person</p>
+      <div className="mt-3">
+        <StatusPill tone={running ? "ok" : "warn"}>
+          {!running
+            ? "Not running"
+            : first.paidThrough
+              ? `Paid through ${formatDate(first.paidThrough)}`
+              : "Paid"}
+        </StatusPill>
+      </div>
+    </li>
+  );
+}
+
+/** Members know the $75 plan by the name it has on Zeffy. */
+function planName(tier: HouseholdFirstPerson["tier"]): string {
+  return tier === "maker_pro" ? "Maker+" : formatTier(tier);
 }

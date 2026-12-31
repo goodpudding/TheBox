@@ -137,6 +137,7 @@ import { canClaimBounty, canCompleteBounty, isValidBountyEmail } from "./bountie
 import {
   balanceFromEntries,
   classCreditsShortfallMessage,
+  spendableCents,
   creditGrantCentsForProduct,
   hourlyRateCentsFor,
   inferCreditGrantCents,
@@ -272,10 +273,13 @@ import {
   coverage,
   HOUSEHOLD_ADDED_MAX,
   HOUSEHOLD_MAX,
-  HOUSEHOLD_RATES,
+  creditToSpend,
+  householdPrices,
   mayAddFamily,
   paidPerMonth,
+  planMonthlyCents,
   pricePerMonth,
+  sharedCreditOwner,
   type HouseholdPerson,
   type HouseholdView,
   type NewHouseholdPerson,
@@ -791,9 +795,10 @@ export class MockDataProvider implements DataProvider {
   }
 
   private refundClassCredits(booking: Booking): void {
-    const spent = this.state.creditLedgerEntries
-      .filter((e) => e.bookingId === booking.id && e.kind === "class")
-      .reduce((sum, e) => sum + e.amountCents, 0);
+    const payments = this.state.creditLedgerEntries.filter(
+      (e) => e.bookingId === booking.id && e.kind === "class",
+    );
+    const spent = payments.reduce((sum, e) => sum + e.amountCents, 0);
     const refunded = this.state.creditLedgerEntries
       .filter((e) => e.bookingId === booking.id && e.kind === "class_refund")
       .reduce((sum, e) => sum + e.amountCents, 0);
@@ -804,7 +809,8 @@ export class MockDataProvider implements DataProvider {
     );
     this.appendLedger({
       id: this.repeatSafeId("cl-refund", booking.id, "class_refund"),
-      userId: booking.userId,
+      // Back to the balance that paid, which can be the family's.
+      userId: payments.at(-1)?.userId ?? booking.userId,
       kind: "class_refund",
       amountCents: -net,
       bookingId: booking.id,
@@ -1909,7 +1915,23 @@ export class MockDataProvider implements DataProvider {
       userId,
       balanceCents: balanceFromEntries(entries),
       entries,
+      shared: this.sharedCreditFor(userId),
     };
+  }
+
+  private creditBalance(userId: string): number {
+    return balanceFromEntries(
+      this.state.creditLedgerEntries.filter((e) => e.userId === userId && !e.deletedAt),
+    );
+  }
+
+  /** The Maker+ credit of the family this person is on, if there is any to share. */
+  private sharedCreditFor(userId: string): CreditWallet["shared"] {
+    const person = this.householdPersonFor(userId);
+    const first = this.state.users.find((u) => u.id === person?.primaryUserId);
+    const ownerId = sharedCreditOwner(person, first, Date.now());
+    if (!ownerId || !first) return null;
+    return { ownerId, ownerName: first.displayName, balanceCents: this.creditBalance(ownerId) };
   }
 
   async payBookingWithCredits(
@@ -1934,19 +1956,27 @@ export class MockDataProvider implements DataProvider {
       throw new Error("This class is free — no credits needed");
     }
     const wallet = await this.getCreditWallet(userId);
-    if (wallet.balanceCents < session.priceCents) {
-      throw new Error(
-        classCreditsShortfallMessage(wallet.balanceCents, session.priceCents),
-      );
+    const spendable = spendableCents(wallet);
+    if (spendable < session.priceCents) {
+      throw new Error(classCreditsShortfallMessage(spendable, session.priceCents));
     }
+    const fromFamily =
+      wallet.shared &&
+      creditToSpend(session.priceCents, wallet.balanceCents, wallet.shared.balanceCents) === "shared"
+        ? wallet.shared
+        : null;
     const now = this.now();
     this.appendLedger({
       id: this.repeatSafeId("cl-pay", booking.id, "class"),
-      userId,
+      userId: fromFamily?.ownerId ?? userId,
       kind: "class",
       amountCents: -session.priceCents,
       bookingId: booking.id,
-      note: `${session.title} · paid with credits`,
+      // The first person sees who used the family's credit.
+      actorId: fromFamily ? userId : null,
+      note: fromFamily
+        ? `${session.title} · paid with credits by ${this.requireUser(userId).displayName}`
+        : `${session.title} · paid with credits`,
       occurredAt: now,
     });
     booking.status = "booked";
@@ -4924,6 +4954,9 @@ export class MockDataProvider implements DataProvider {
       return {
         role: "person",
         primaryName: primary?.displayName ?? null,
+        first: null,
+        prices: householdPrices(primary?.tier),
+        sharedCreditCents: this.sharedCreditFor(userId)?.balanceCents ?? null,
         people: [],
         totalCents: 0,
         paidCents: 0,
@@ -4931,6 +4964,7 @@ export class MockDataProvider implements DataProvider {
       };
     }
     const now = Date.now();
+    const prices = householdPrices(user.tier);
     const family = this.familyOf(userId);
     const payments = this.state.householdPayments.filter((p) => p.primaryUserId === userId);
     const people = await Promise.all(
@@ -4943,18 +4977,28 @@ export class MockDataProvider implements DataProvider {
           lastName: person.lastName,
           email: account?.email ?? "",
           rate: person.rate,
-          priceCents: HOUSEHOLD_RATES[person.rate].priceCents,
+          priceCents: prices[person.rate],
           profileDone: steps?.profileComplete ?? false,
           waiverSigned: steps?.waiverSignedCurrent ?? false,
           paid: Boolean(person.activeUntil && new Date(person.activeUntil).getTime() > now),
         };
       }),
     );
-    const totalCents = pricePerMonth(family);
+    const totalCents = pricePerMonth(family, prices);
     const paidCents = paidPerMonth(payments, now);
     return {
       role: mayAddFamily(user, now) ? "primary" : "none",
       primaryName: null,
+      first: {
+        name: user.displayName,
+        tier: user.tier,
+        planCents: planMonthlyCents(user.tier),
+        yearly: user.billingInterval === "annual",
+        paidThrough: user.membershipEndsAt ?? null,
+      },
+      prices,
+      sharedCreditCents:
+        user.tier === "maker_pro" && user.status === "active" ? this.creditBalance(userId) : null,
       people,
       totalCents,
       paidCents,
@@ -5127,6 +5171,7 @@ export class MockDataProvider implements DataProvider {
           family,
           this.state.householdPayments.filter((p) => p.primaryUserId === primaryUserId),
           now,
+          householdPrices(primary?.tier),
         )
       : new Map<string, string>();
     let changed = 0;
