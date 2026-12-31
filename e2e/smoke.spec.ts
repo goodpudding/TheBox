@@ -23,6 +23,7 @@ test.describe("Makerspace portal critical paths (mock)", () => {
       await waiverBox.evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
+      await page.getByRole("radio", { name: "18 or older" }).check();
       await page.getByLabel("Type your full name").fill("Avery Brooks");
       await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "Sign waiver" }).click();

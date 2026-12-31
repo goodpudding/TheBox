@@ -19,7 +19,7 @@ export default function OnboardingWaiverPage() {
 }
 
 function WaiverForm() {
-  const { provider, currentUser, bump } = useData();
+  const { provider, currentUser, revision, bump } = useData();
   const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [waiver, setWaiver] = useState<ContentPage | null>(null);
@@ -28,10 +28,24 @@ function WaiverForm() {
   const [fullName, setFullName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [age, setAge] = useState<"adult" | "minor" | null>(null);
+  const [parentSigns, setParentSigns] = useState(false);
+  const userId = currentUser?.id;
 
   useEffect(() => {
     void provider.getWaiver().then(setWaiver);
   }, [provider]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void provider.getOnboardingState(userId).then((state) => {
+      if (!cancelled) setParentSigns(state.parentSigns);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [provider, userId, revision]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -66,6 +80,10 @@ function WaiverForm() {
       setError("Type your full legal name as your signature.");
       return;
     }
+    if (age !== "adult") {
+      setError("Tell us whether you're 18 or older.");
+      return;
+    }
     setPending(true);
     try {
       await provider.signWaiver({
@@ -86,6 +104,44 @@ function WaiverForm() {
     } finally {
       setPending(false);
     }
+  }
+
+  async function onUnder18() {
+    if (!currentUser) return;
+    setPending(true);
+    setError(null);
+    try {
+      await provider.sayParentSigns(currentUser.id);
+      setParentSigns(true);
+      bump();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (parentSigns) {
+    return (
+      <PageShell>
+        <PageHero
+          eyebrow="Liability waiver"
+          title="A parent signs for you"
+          description="You're under 18, so your parent or guardian needs to sign your waiver."
+        />
+        <div className="mt-8 max-w-2xl space-y-4 text-charcoal">
+          <p>
+            Come to the makerspace with your parent during open hours. They sign a paper waiver, and
+            we turn on your shop access then.
+          </p>
+          <p>Until then you can&apos;t use machines, book classes here or make reservations.</p>
+          <p className="text-sm text-secondary">
+            If you&apos;re 18 or older and picked this by mistake, tell us at the shop and
+            we&apos;ll change it.
+          </p>
+        </div>
+      </PageShell>
+    );
   }
 
   return (
@@ -132,6 +188,49 @@ function WaiverForm() {
       )}
 
       <form onSubmit={onSubmit} className="mt-8 max-w-lg space-y-5">
+        <fieldset className="space-y-2">
+          <legend className="font-display text-sm font-medium text-brown">How old are you?</legend>
+          {(
+            [
+              ["adult", "18 or older"],
+              ["minor", "Under 18"],
+            ] as const
+          ).map(([value, label]) => (
+            <label
+              key={value}
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 text-charcoal"
+            >
+              <input
+                type="radio"
+                name="age"
+                className="size-5"
+                checked={age === value}
+                onChange={() => {
+                  setAge(value);
+                  setError(null);
+                }}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        {age === "minor" ? (
+          <div className="space-y-4">
+            <p className="text-charcoal">
+              Your parent or guardian needs to sign a paper waiver at the makerspace. You can&apos;t
+              use the shop until they have.
+            </p>
+            {error ? (
+              <p className="text-sm text-accent" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <Button type="button" disabled={pending} onClick={() => void onUnder18()}>
+              I&apos;m under 18, continue
+            </Button>
+          </div>
+        ) : (
+          <>
         <div className="space-y-2">
           <Label htmlFor="fullName">Type your full name</Label>
           <Input
@@ -164,6 +263,8 @@ function WaiverForm() {
         <Button type="submit" disabled={pending || !scrolledToEnd}>
           {pending ? "Signing…" : "Sign waiver"}
         </Button>
+          </>
+        )}
       </form>
     </PageShell>
   );

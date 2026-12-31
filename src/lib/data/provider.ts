@@ -921,6 +921,8 @@ export interface AllowlistResult {
 export interface OnboardingState {
   profileComplete: boolean;
   waiverSignedCurrent: boolean;
+  /** They said they are under 18, so a parent signs the paper waiver. */
+  parentSigns: boolean;
   expectationsAcknowledged: boolean;
   complete: boolean;
   nextStep: "profile" | "waiver" | "expectations" | null;
@@ -939,6 +941,12 @@ export interface DataProvider {
   updateMemberProfile(id: string, data: ProfileInput): Promise<User>;
   getWaiver(version?: string): Promise<ContentPage>;
   signWaiver(input: SignWaiverInput): Promise<WaiverSignature>;
+  /** This member is under 18. They cannot sign; a parent does, at the makerspace. */
+  sayParentSigns(userId: string): Promise<void>;
+  /** Staff have the paper waiver with the parent's signature. Counts as their waiver. */
+  adminRecordParentWaiver(userId: string, parentName: string): Promise<WaiverSignature>;
+  /** Staff know they are 18 or older. They sign for themselves. */
+  adminParentNotNeeded(userId: string): Promise<void>;
   listWaiverHistory(userId: string): Promise<WaiverSignature[]>;
   acknowledgePolicy(input: AckPolicyInput): Promise<PolicyAcknowledgement>;
   listBadges(userId: string): Promise<Badge[]>;

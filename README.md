@@ -142,6 +142,10 @@ Staff add up to 8 photos per class under **Admin → Classes → a class → Pho
 
 A class staff gave no photos shows its Zeffy banner. The API does not share banners, so the hourly sync reads the address from the public page (`src/lib/sync/zeffy-photos.ts`), 8 pages a run. Zeffy's stock party drawing, and any picture on three or more classes, is left out.
 
+### Members under 18
+
+The waiver step asks everyone whether they are 18 or older. Someone who says no can't sign: a parent signs the paper waiver at the makerspace, and staff record it on the member's page under **Under 18**. Only that makes the waiver every machine, desk, booking and reservation asks for, and a new waiver version needs the parent again. The rows are `SiteRecord`s (`parentWaivers`, `src/lib/parent-waiver.ts`). No age or birth date is kept. Members who signed before this question existed were not asked.
+
 ### Family on one membership
 
 A member adds the adults they live with on `/family`. Each person gets an account and signs their own waiver. The rules are in `src/lib/household.ts`. The first person pays their full membership and each additional person pays 50%: $20 a month, or $10 at the Community Rate. Nobody under 18: teenagers join on their own at the student price.

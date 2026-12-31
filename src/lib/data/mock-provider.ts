@@ -269,6 +269,7 @@ import {
   normalizeMemberClassCode,
   type MemberClassCode,
 } from "../member-class-code";
+import { needsParentToSign } from "../parent-waiver";
 import {
   coverage,
   HOUSEHOLD_ADDED_MAX,
@@ -653,6 +654,7 @@ export class MockDataProvider implements DataProvider {
     this.state.eventPhotos ??= [];
     this.state.householdPeople ??= [];
     this.state.householdPayments ??= [];
+    this.state.parentWaivers ??= [];
     this.state.zeffyPhotos = normalizeZeffyPhotos(this.state.zeffyPhotos);
     this.state.memberClassCode = normalizeMemberClassCode(this.state.memberClassCode);
     this.state.bounties ??= [];
@@ -1225,6 +1227,7 @@ export class MockDataProvider implements DataProvider {
     return {
       profileComplete,
       waiverSignedCurrent,
+      parentSigns: needsParentToSign(this.state.parentWaivers, userId),
       expectationsAcknowledged,
       complete: nextStep === null,
       nextStep,
@@ -1251,6 +1254,9 @@ export class MockDataProvider implements DataProvider {
       throw new Error("You must agree to the waiver to sign");
     }
     this.requireUser(input.userId);
+    if (needsParentToSign(this.state.parentWaivers, input.userId)) {
+      throw new Error("You're under 18, so a parent signs your waiver at the makerspace.");
+    }
     const fullNameTyped = requiredText(input.fullNameTyped, "Your full name", 200);
     const now = this.now();
     const sig: WaiverSignature = {
@@ -1274,6 +1280,75 @@ export class MockDataProvider implements DataProvider {
       metadata: { version: sig.version },
     });
     return sig;
+  }
+
+  async sayParentSigns(userId: string): Promise<void> {
+    this.requireUser(userId);
+    if (needsParentToSign(this.state.parentWaivers, userId)) return;
+    if ((await this.getOnboardingState(userId)).waiverSignedCurrent) {
+      throw new Error("You already signed the waiver. Tell us at the shop that you're under 18.");
+    }
+    const row = { id: userId, saidAt: this.now(), clearedAt: null };
+    const at = this.state.parentWaivers.findIndex((r) => r.id === userId);
+    if (at === -1) this.state.parentWaivers.push(row);
+    else this.state.parentWaivers[at] = row;
+    this.pushAudit({
+      action: "parent_waiver_needed",
+      actorId: userId,
+      subjectUserId: userId,
+      entityType: "User",
+      entityId: userId,
+    });
+  }
+
+  async adminRecordParentWaiver(userId: string, parentName: string): Promise<WaiverSignature> {
+    const staff = this.requireStaffActor();
+    this.requireUser(userId);
+    if (!needsParentToSign(this.state.parentWaivers, userId)) {
+      throw new Error("This member signs their own waiver.");
+    }
+    const name = requiredText(parentName, "The parent's name", NAME_MAX);
+    const version = this.state.settings.currentWaiverVersion;
+    const have = this.state.waiverSignatures.find(
+      (w) => w.userId === userId && w.version === version,
+    );
+    if (have) return have;
+    const now = this.now();
+    const signature: WaiverSignature = {
+      // The same id for a button pressed twice, so there is one signature.
+      id: `ws-parent-${userId}-${version}`,
+      userId,
+      version,
+      signedAt: now,
+      fullNameTyped: `${name} (parent, on paper)`,
+      ip: "",
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.waiverSignatures.push(signature);
+    this.pushAudit({
+      action: "parent_waiver_received",
+      actorId: staff.id,
+      subjectUserId: userId,
+      entityType: "WaiverSignature",
+      entityId: signature.id,
+      metadata: { version },
+    });
+    return signature;
+  }
+
+  async adminParentNotNeeded(userId: string): Promise<void> {
+    const staff = this.requireStaffActor();
+    const row = this.state.parentWaivers.find((r) => r.id === userId && !r.clearedAt);
+    if (!row) return;
+    row.clearedAt = this.now();
+    this.pushAudit({
+      action: "parent_waiver_not_needed",
+      actorId: staff.id,
+      subjectUserId: userId,
+      entityType: "User",
+      entityId: userId,
+    });
   }
 
   async listWaiverHistory(userId: string): Promise<WaiverSignature[]> {

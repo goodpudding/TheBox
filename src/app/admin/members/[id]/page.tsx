@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { EmailSignInLink } from "@/components/admin/email-sign-in-link";
+import { ParentWaiver } from "@/components/admin/parent-waiver";
 import { MemberAccessForm } from "@/components/admin/member-access-form";
 import { RedeemForMember } from "@/components/admin/redeem-for-member";
 import { StatusPill } from "@/components/status-pill";
@@ -566,6 +567,7 @@ export default function AdminMemberDetailPage() {
             ))}
           </select>
         </div>
+        <ParentWaiver memberId={id} name={member.firstName} />
         <MemberAccessForm key={member.id} member={member} />
         <EmailSignInLink key={`link-${member.id}`} member={member} />
         <div className="mt-8">
