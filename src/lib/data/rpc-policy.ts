@@ -31,6 +31,7 @@ export const RPC_RULES = {
   getWaiver: { access: "user", arg: -1 },
   sayParentSigns: { access: "user", arg: 0 },
   adminRecordParentWaiver: { access: "staff", arg: -1 },
+  adminListWaiverRecords: { access: "staff", arg: -1 },
   adminParentNotNeeded: { access: "staff", arg: -1 },
   signWaiver: { access: "user", arg: 0, field: "userId" },
   listWaiverHistory: { access: "user", arg: 0 },

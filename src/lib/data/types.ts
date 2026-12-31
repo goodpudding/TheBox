@@ -3,6 +3,7 @@ import type { ZeffyPhotos } from "@/lib/zeffy-photos";
 import type { WishlistFundraising } from "./fundraising";
 import type { CalendarNotice } from "@/lib/calendar-notices";
 import type { ParentWaiverRow } from "@/lib/parent-waiver";
+import type { WaiverSigning, WaiverText } from "@/lib/waiver-signing";
 import type { HouseholdPayment, HouseholdPerson } from "@/lib/household";
 import type { EventPhotoSet } from "@/lib/event-photos";
 import type { HomePromotion } from "@/lib/home-promotions";
@@ -166,6 +167,8 @@ export type AuditAction =
   | "household_paid"
   | "parent_waiver_needed"
   | "parent_waiver_received"
+  | "parent_waiver_emailed"
+  | "parent_waiver_signed"
   | "parent_waiver_not_needed"
   | "credits_granted"
   | "credits_class_paid"
@@ -1106,6 +1109,9 @@ export interface MockFixtureBundle {
   householdPayments: HouseholdPayment[];
   /** Members a parent has to sign for. See src/lib/parent-waiver.ts. */
   parentWaivers: ParentWaiverRow[];
+  /** Every wording of the waiver somebody signed. See src/lib/waiver-signing.ts. */
+  waiverTexts: WaiverText[];
+  waiverSignings: WaiverSigning[];
   siteInfo: SiteInfo;
   /** Machine prices. See src/lib/rate-card.ts. */
   rateCard: RateCard;

@@ -39,6 +39,33 @@ function setup() {
   return { provider, state, teen, canUseShop, sign, reserve };
 }
 
+describe("the record of a signature", () => {
+  it("keeps the exact text and who signed, even when the text is changed later", async () => {
+    const { provider, state, teen, sign } = setup();
+    const page = await provider.getWaiver();
+    const html = page.html;
+    await sign();
+    state.contentPages.find((p) => p.id === page.id)!.html = "<p>Fixed a typo.</p>";
+    const [record] = await provider.adminListWaiverRecords(teen.id);
+    expect(record).toMatchObject({ signer: "self", guardianName: null });
+    expect(record!.text).toMatchObject({ version: "2027.1", html });
+    expect(allSiteRecords(state).filter((r) => r.collection === "waiverTexts")).toHaveLength(1);
+  });
+
+  it("refuses a signature on a version that is no longer the current one", async () => {
+    const { provider, teen } = setup();
+    await expect(
+      provider.signWaiver({
+        userId: teen.id,
+        fullNameTyped: "Teen Lee",
+        agreed: true,
+        version: "2026.2",
+        ip: "",
+      }),
+    ).rejects.toThrow("changed while you were reading");
+  });
+});
+
 describe("a member under 18", () => {
   it("cannot use the shop, book or sign for themselves until a parent's waiver is recorded", async () => {
     const { provider, teen, canUseShop, sign, reserve } = setup();
@@ -58,6 +85,9 @@ describe("a member under 18", () => {
     expect(await provider.getOnboardingState(teen.id)).toMatchObject({ nextStep: "expectations" });
     expect(await provider.listWaiverHistory(teen.id)).toMatchObject([
       { fullNameTyped: "Robin Lee (parent, on paper)" },
+    ]);
+    expect(await provider.adminListWaiverRecords(teen.id)).toMatchObject([
+      { signer: "parent_paper", guardianName: "Robin Lee", text: { version: "2027.1" } },
     ]);
   });
 
@@ -92,6 +122,7 @@ describe("a member under 18", () => {
     for (const [method, args] of [
       ["adminRecordParentWaiver", [teen.id, "Robin Lee"]],
       ["adminParentNotNeeded", [teen.id]],
+      ["adminListWaiverRecords", [teen.id]],
     ] as const) {
       const res = await handleDataRpc({
         method,

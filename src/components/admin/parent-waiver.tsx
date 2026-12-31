@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OnboardingState } from "@/lib/data";
+import { formatDate } from "@/lib/format";
 
 /** Shown only for a member who said they are under 18. */
 export function ParentWaiver({ memberId, name }: { memberId: string; name: string }) {
@@ -52,9 +53,15 @@ export function ParentWaiver({ memberId, name }: { memberId: string; name: strin
       <h2 className="font-display text-xl font-semibold text-brown">Under 18</h2>
       <p className="mt-2 text-charcoal">
         {received
-          ? `The parent's paper waiver is recorded, so ${name} can use the shop.`
-          : `${name} can't use machines, book or reserve until a parent has signed the paper waiver.`}
+          ? `A parent has signed the release form, so ${name}'s waiver is on file.`
+          : `${name} can't use machines, book or reserve until a parent has signed the release form, online or on paper.`}
       </p>
+      {!received && state.parentAsked ? (
+        <p className="mt-2 text-sm text-secondary">
+          Emailed to {state.parentAsked.email} on {formatDate(state.parentAsked.sentAt)}. Not signed
+          yet.
+        </p>
+      ) : null}
       <AdminNotice message={null} error={error} />
       {received ? null : (
         <form
@@ -65,7 +72,7 @@ export function ParentWaiver({ memberId, name }: { memberId: string; name: strin
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor="parent-name">Parent&apos;s name, as signed</Label>
+            <Label htmlFor="parent-name">Parent&apos;s name, as signed on paper</Label>
             <Input
               id="parent-name"
               required
@@ -75,7 +82,7 @@ export function ParentWaiver({ memberId, name }: { memberId: string; name: strin
             />
           </div>
           <Button type="submit" disabled={pending}>
-            Parent&apos;s waiver received
+            Paper form received
           </Button>
         </form>
       )}

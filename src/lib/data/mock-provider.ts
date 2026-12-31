@@ -271,6 +271,14 @@ import {
 } from "../member-class-code";
 import { needsParentToSign } from "../parent-waiver";
 import {
+  WAIVER_CHANGED,
+  parentSignatureId,
+  parentSignatureName,
+  waiverText,
+  type WaiverRecord,
+  type WaiverSigner,
+} from "@/lib/waiver-signing";
+import {
   coverage,
   HOUSEHOLD_ADDED_MAX,
   HOUSEHOLD_MAX,
@@ -655,6 +663,8 @@ export class MockDataProvider implements DataProvider {
     this.state.householdPeople ??= [];
     this.state.householdPayments ??= [];
     this.state.parentWaivers ??= [];
+    this.state.waiverTexts ??= [];
+    this.state.waiverSignings ??= [];
     this.state.zeffyPhotos = normalizeZeffyPhotos(this.state.zeffyPhotos);
     this.state.memberClassCode = normalizeMemberClassCode(this.state.memberClassCode);
     this.state.bounties ??= [];
@@ -1219,6 +1229,7 @@ export class MockDataProvider implements DataProvider {
         a.policySlug === settings.memberExpectationsPolicySlug &&
         a.version === expectationsVersion,
     );
+    const parentRow = this.state.parentWaivers.find((r) => r.id === userId && !r.clearedAt);
     const profileComplete = user.profileComplete;
     let nextStep: OnboardingState["nextStep"] = null;
     if (!profileComplete) nextStep = "profile";
@@ -1227,7 +1238,11 @@ export class MockDataProvider implements DataProvider {
     return {
       profileComplete,
       waiverSignedCurrent,
-      parentSigns: needsParentToSign(this.state.parentWaivers, userId),
+      parentSigns: parentRow !== undefined,
+      parentAsked:
+        parentRow?.ask && parentRow.ask.expiresAt > this.now()
+        ? { email: parentRow.ask.email, sentAt: parentRow.ask.sentAt }
+        : null,
       expectationsAcknowledged,
       complete: nextStep === null,
       nextStep,
@@ -1255,8 +1270,10 @@ export class MockDataProvider implements DataProvider {
     }
     this.requireUser(input.userId);
     if (needsParentToSign(this.state.parentWaivers, input.userId)) {
-      throw new Error("You're under 18, so a parent signs your waiver at the makerspace.");
+      throw new Error("You're under 18, so a parent signs your waiver.");
     }
+    const page = await this.getWaiver();
+    if (input.version && input.version !== page.version) throw new Error(WAIVER_CHANGED);
     const fullNameTyped = requiredText(input.fullNameTyped, "Your full name", 200);
     const now = this.now();
     const sig: WaiverSignature = {
@@ -1271,6 +1288,7 @@ export class MockDataProvider implements DataProvider {
       updatedAt: now,
     };
     this.state.waiverSignatures.push(sig);
+    await this.keepWaiverSigning(page, { id: sig.id, signer: "self" });
     this.pushAudit({
       action: "waiver_signed",
       actorId: input.userId,
@@ -1280,6 +1298,34 @@ export class MockDataProvider implements DataProvider {
       metadata: { version: sig.version },
     });
     return sig;
+  }
+
+  /** Keep the text that was signed, and who signed for whom. */
+  private async keepWaiverSigning(
+    page: ContentPage,
+    signing: { id: string; signer: WaiverSigner; minorName?: string; guardianName?: string },
+  ): Promise<void> {
+    const text = await waiverText(page, this.now());
+    if (!this.state.waiverTexts.some((t) => t.id === text.id)) this.state.waiverTexts.push(text);
+    this.state.waiverSignings.push({
+      id: signing.id,
+      textId: text.id,
+      signer: signing.signer,
+      minorName: signing.minorName ?? null,
+      guardianName: signing.guardianName ?? null,
+      guardianPhone: null,
+      guardianEmail: null,
+    });
+  }
+
+  async adminListWaiverRecords(userId: string): Promise<WaiverRecord[]> {
+    this.requireStaffActor();
+    const ids = new Set(
+      this.state.waiverSignatures.filter((w) => w.userId === userId).map((w) => w.id),
+    );
+    return this.state.waiverSignings
+      .filter((s) => ids.has(s.id))
+      .map((s) => ({ ...s, text: this.state.waiverTexts.find((t) => t.id === s.textId) ?? null }));
   }
 
   async sayParentSigns(userId: string): Promise<void> {
@@ -1303,7 +1349,7 @@ export class MockDataProvider implements DataProvider {
 
   async adminRecordParentWaiver(userId: string, parentName: string): Promise<WaiverSignature> {
     const staff = this.requireStaffActor();
-    this.requireUser(userId);
+    const member = this.requireUser(userId);
     if (!needsParentToSign(this.state.parentWaivers, userId)) {
       throw new Error("This member signs their own waiver.");
     }
@@ -1316,16 +1362,22 @@ export class MockDataProvider implements DataProvider {
     const now = this.now();
     const signature: WaiverSignature = {
       // The same id for a button pressed twice, so there is one signature.
-      id: `ws-parent-${userId}-${version}`,
+      id: parentSignatureId(userId, version),
       userId,
       version,
       signedAt: now,
-      fullNameTyped: `${name} (parent, on paper)`,
+      fullNameTyped: parentSignatureName(name, "on paper"),
       ip: "",
       createdAt: now,
       updatedAt: now,
     };
     this.state.waiverSignatures.push(signature);
+    await this.keepWaiverSigning(await this.getWaiver(), {
+      id: signature.id,
+      signer: "parent_paper",
+      minorName: `${member.firstName} ${member.lastName}`.trim(),
+      guardianName: name,
+    });
     this.pushAudit({
       action: "parent_waiver_received",
       actorId: staff.id,

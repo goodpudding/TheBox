@@ -113,6 +113,8 @@ export const RECORD_KEYS = [
   "householdPeople",
   "householdPayments",
   "parentWaivers",
+  "waiverTexts",
+  "waiverSignings",
 ] as const;
 
 export type RecordKey = (typeof RECORD_KEYS)[number];

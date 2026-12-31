@@ -303,6 +303,8 @@ export function loadFixtures(): MockFixtureBundle {
       },
     ],
     parentWaivers: [],
+    waiverTexts: [],
+    waiverSignings: [],
     householdPayments: [
       {
         id: "pay-fixture-nova",

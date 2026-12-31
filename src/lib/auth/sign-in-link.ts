@@ -12,7 +12,7 @@ function escapeHtml(text: string): string {
 }
 
 /** "Tuesday, January 5", as the shop's clock has it. */
-function shopDay(date: Date): string {
+export function shopDay(date: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Los_Angeles",
     weekday: "long",
@@ -21,23 +21,37 @@ function shopDay(date: Date): string {
   }).format(date);
 }
 
-export function signInLinkEmail(input: { message: string; url: string; expires: Date }): {
-  text: string;
-  html: string;
-} {
-  const note = `This link is only for you. It works once, until ${shopDay(input.expires)}.`;
+/** An email of plain paragraphs, one button and a small note under it. */
+export function buttonEmail(input: {
+  message: string;
+  url: string;
+  button: string;
+  note: string;
+}): { text: string; html: string } {
   const paragraphs = input.message.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const html = paragraphs
     .map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replaceAll("\n", "<br>")}</p>`)
     .join("");
   const href = escapeHtml(input.url);
   return {
-    text: `${paragraphs.join("\n\n")}\n\nSign in: ${input.url}\n\n${note}\n`,
+    text: `${paragraphs.join("\n\n")}\n\n${input.button}: ${input.url}\n\n${input.note}\n`,
     html:
       `<div style="max-width:560px;font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#2b2b2b">${html}` +
-      `<p style="margin:24px 0"><a href="${href}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#8a4b14;color:#ffffff;font-weight:bold;text-decoration:none">Sign in</a></p>` +
-      `<p style="margin:0;font-size:14px;color:#5c5c5c">${note}</p></div>`,
+      `<p style="margin:24px 0"><a href="${href}" style="display:inline-block;padding:12px 28px;border-radius:999px;background:#8a4b14;color:#ffffff;font-weight:bold;text-decoration:none">${escapeHtml(input.button)}</a></p>` +
+      `<p style="margin:0;font-size:14px;color:#5c5c5c">${escapeHtml(input.note)}</p></div>`,
   };
+}
+
+export function signInLinkEmail(input: { message: string; url: string; expires: Date }): {
+  text: string;
+  html: string;
+} {
+  return buttonEmail({
+    message: input.message,
+    url: input.url,
+    button: "Sign in",
+    note: `This link is only for you. It works once, until ${shopDay(input.expires)}.`,
+  });
 }
 
 /**

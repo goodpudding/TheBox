@@ -156,7 +156,7 @@ function DashboardBody() {
         notes.push({
           tone: "warn",
           text: ob.parentSigns
-            ? "A parent needs to sign your waiver at the makerspace."
+            ? "A parent needs to sign your release form."
             : "Waiver needs a current signature.",
           href: "/onboarding/waiver",
         });

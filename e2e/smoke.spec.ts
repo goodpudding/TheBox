@@ -19,14 +19,14 @@ test.describe("Makerspace portal critical paths (mock)", () => {
       await page.getByLabel("Emergency contact phone").fill("206-555-9998");
       await page.getByRole("button", { name: "Continue" }).click();
       await page.waitForURL(/onboarding\/waiver/);
-      const waiverBox = page.locator("div.max-h-\\[min\\(55vh\\,28rem\\)\\]");
-      await waiverBox.evaluate((el) => {
+      await page.getByRole("radio", { name: "18 or older" }).check();
+      await expect(page.getByRole("button", { name: "Sign", exact: true })).toBeDisabled();
+      await page.getByRole("region", { name: "Release form" }).evaluate((el) => {
         el.scrollTop = el.scrollHeight;
       });
-      await page.getByRole("radio", { name: "18 or older" }).check();
       await page.getByLabel("Type your full name").fill("Avery Brooks");
       await page.getByRole("checkbox").check();
-      await page.getByRole("button", { name: "Sign waiver" }).click();
+      await page.getByRole("button", { name: "Sign", exact: true }).click();
       await page.waitForURL(/onboarding\/expectations/);
       await page.getByRole("checkbox").check();
       await page
