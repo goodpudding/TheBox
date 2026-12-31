@@ -32,13 +32,20 @@ async function sellFamilyTotal(page: Page) {
   );
 }
 
-const shot = (page: Page, name: string) =>
-  page.screenshot({
-    path: `test-results/pictures/${name}.png`,
+/** A picture of the page as a phone shows it, to look at when it changes. */
+async function shot(page: Page, name: string) {
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 430, height: 900 });
+  await page.screenshot({
+    path: `test-results/pictures/${name}.jpg`,
+    type: "jpeg",
+    quality: 70,
     fullPage: true,
     // The user switcher only exists in development.
-    style: "div.fixed.bottom-0 { display: none !important; }",
+    style: "div.fixed.bottom-0, nextjs-portal { display: none !important; }",
   });
+  await page.setViewportSize(size);
+}
 
 async function addPerson(page: Page, first: string, last: string, community = false) {
   await page.getByLabel("First name").fill(first);
@@ -91,13 +98,11 @@ test.describe("family", () => {
     await shot(page, "4-added-later");
   });
 
-  test("someone on a family list, or with no membership, can't start one", async ({ page }) => {
+  test("someone without a membership of their own can't start one", async ({ page }) => {
     await page.goto("/family");
-    await switchUser(page, "Skye Park");
-    await expect(page.getByText("You're on Nova Park's family membership.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add to my family" })).toHaveCount(0);
-    await switchUser(page, "Alex Rivera");
+    await switchUser(page, "Kai Nakamura");
     await expect(page.getByText("You need a running membership of your own first.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to my family" })).toHaveCount(0);
   });
 
   test("the Join page and the menu lead to it", async ({ page }) => {

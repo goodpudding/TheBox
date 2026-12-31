@@ -312,6 +312,15 @@ describe("paying for family", () => {
 });
 
 describe("changes afterwards", () => {
+  it("tells someone on a list whose family it is, and shows them nobody else", async () => {
+    const { provider } = setup();
+    expect(await provider.getHousehold("u-skye")).toMatchObject({
+      role: "person",
+      primaryName: "Nova Park",
+      people: [],
+    });
+  });
+
   it("ends a removed person's access and lets the money cover someone else", async () => {
     const { provider, add, byEmail, paidNames } = setup();
     const { personId } = await add("Ana");
