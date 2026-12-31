@@ -269,7 +269,12 @@ function DashboardBody() {
           href: "/join",
         });
       }
-      if (currentUser.membershipEndsAt && currentUser.status === "active") {
+      if (
+        currentUser.membershipEndsAt &&
+        currentUser.status === "active" &&
+        // A family membership moves its date on with every payment.
+        currentUser.tier !== "household_addon"
+      ) {
         notes.push({
           tone: "info",
           text: `Your membership runs through ${formatDateTime(currentUser.membershipEndsAt)}.`,
@@ -400,6 +405,9 @@ function DashboardBody() {
           </Button>
           <Button asChild variant="outline">
             <Link href="/account">Account</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/family">Family</Link>
           </Button>
           <Button asChild variant="outline">
             <Link href="/interest">

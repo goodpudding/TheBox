@@ -188,6 +188,8 @@ export type ZeffyMembershipApplyResult =
         | "no_email"
         | "no_member"
         | "no_product_match"
+        | "no_household"
+        | "ended"
         | "unsupported_event";
       detail?: string;
     };

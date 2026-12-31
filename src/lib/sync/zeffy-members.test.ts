@@ -199,6 +199,25 @@ describe("runningMemberships", () => {
 });
 
 describe("syncZeffyMembersWith", () => {
+  it("passes a payment for family on to the household, and never makes the buyer an add-on", async () => {
+    const extra = pay({ title: "Household Add-on – Family total, Monthly", amount: 2000, email: "maya.chen@example.com" });
+    const { deps, provider, find } = setup([extra]);
+    await provider.addHouseholdPerson("u-maya", {
+      firstName: "Ana",
+      lastName: "Chen",
+      email: "ana@example.com",
+      rate: "adult",
+      isAdult: true,
+    });
+    await syncZeffyMembersWith(deps, NOW);
+    expect((await find("ana@example.com"))[0]).toMatchObject({ status: "active", shopAccess: true });
+    expect((await find("maya.chen@example.com"))[0]!.tier).toBe("maker");
+    // The next hour changes nothing.
+    const before = JSON.stringify(provider.getState().users);
+    await syncZeffyMembersWith(deps, NOW);
+    expect(JSON.stringify(provider.getState().users)).toBe(before);
+  });
+
   it("adds a paying member who has no account, once", async () => {
     const { deps, provider, find } = setup([
       pay({ email: "New.Person@Example.org" }),

@@ -142,6 +142,15 @@ Staff add up to 8 photos per class under **Admin → Classes → a class → Pho
 
 A class staff gave no photos shows its Zeffy banner. The API does not share banners, so the hourly sync reads the address from the public page (`src/lib/sync/zeffy-photos.ts`), 8 pages a run. Zeffy's stock party drawing, and any picture on three or more classes, is left out.
 
+### Family on one membership
+
+A member adds the adults they live with on `/family`. Each person gets an account and signs their own waiver. The rules are in `src/lib/household.ts`: $20 a month for each adult, $10 at the Community Rate, and nobody under 18.
+
+- The member pays on Zeffy, on top of their own membership. A payment counts when the name of its option has the word **Household** in it and the buyer's email is the member's or the person's own. An option with **Family total** in its name is shown as the one where they type the amount.
+- Access starts when the running payments cover the whole list. With less, nobody new gets in, and the people already in stay as far as the money reaches.
+- It ends 21 days after the last paid month, when the member's own membership ends, or when they take the person off. Taking someone off does not change the payment on Zeffy.
+- People and payments are `SiteRecord` rows (`householdPeople`, `householdPayments`). The hourly run counts the payments, then `settleHouseholds` puts everyone's access right.
+
 ### Class sign-ups, sizes and prices
 
 The hourly sync counts sign-ups from Zeffy's sales and keeps them in one `SiteRecord` row, `zeffyClassNumbers:default`: a count, a size, the prices and whether sales are closed for each date. It stores no names. The rules are in `src/lib/zeffy-class-numbers.ts`.

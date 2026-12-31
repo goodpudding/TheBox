@@ -288,6 +288,32 @@ export function loadFixtures(): MockFixtureBundle {
     calendarNotices: FIRST_CALENDAR_NOTICES.map((n) => ({ ...n })),
     homePromotions: FIRST_HOME_PROMOTIONS.map((p) => ({ ...p, classKeys: [...p.classKeys] })),
     eventPhotos: [],
+    // Skye is on Nova's membership, and paid for.
+    householdPeople: [
+      {
+        id: "household-u-skye",
+        userId: "u-skye",
+        primaryUserId: "u-nova",
+        firstName: "Skye",
+        lastName: "Park",
+        rate: "adult",
+        addedAt: "2026-08-01T17:00:00.000Z",
+        removedAt: null,
+        activeUntil: "2099-01-01T00:00:00.000Z",
+      },
+    ],
+    householdPayments: [
+      {
+        id: "pay-fixture-nova",
+        primaryUserId: "u-nova",
+        subscriptionId: "sub-fixture-nova",
+        monthlyCents: 2000,
+        paidAt: "2026-08-01T17:05:00.000Z",
+        paidUntil: "2099-01-01T00:00:00.000Z",
+        renews: false,
+        voidedAt: null,
+      },
+    ],
     siteInfo: { ...DEFAULT_SITE_INFO },
     rateCard: { ...DEFAULT_RATE_CARD },
     openingHours: DEFAULT_OPENING_HOURS.map((day) => (day ? { ...day } : null)),

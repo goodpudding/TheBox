@@ -49,9 +49,10 @@ export function inferMembershipTier(
   const n = name.toLowerCase();
   if (isMakerProUpgradeName(name)) return "maker_pro";
   if (/\bday pass\b/.test(n) || /(^|\s)day(\s|$)/.test(n)) return "day";
+  // Before the Community check: a household option can carry that rate's name.
+  if (n.includes("household")) return "household_addon";
   if (/\bstudent\b/.test(n) || /\byouth\b/.test(n)) return "community";
   if (/\bcommunity\b/.test(n) && !/\blab\b/.test(n)) return "community";
-  if (n.includes("household")) return "household_addon";
   if (n.includes("patron")) return "patron";
   if (n.includes("friend")) return "friend";
   if (n.includes("scholarship")) return "scholarship";

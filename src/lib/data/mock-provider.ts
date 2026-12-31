@@ -268,6 +268,18 @@ import {
   normalizeMemberClassCode,
   type MemberClassCode,
 } from "../member-class-code";
+import {
+  coverage,
+  HOUSEHOLD_ADDED_MAX,
+  HOUSEHOLD_MAX,
+  HOUSEHOLD_RATES,
+  mayAddFamily,
+  paidPerMonth,
+  pricePerMonth,
+  type HouseholdPerson,
+  type HouseholdView,
+  type NewHouseholdPerson,
+} from "../household";
 
 const TZ = "America/Los_Angeles";
 
@@ -635,6 +647,8 @@ export class MockDataProvider implements DataProvider {
     this.state.calendarNotices ??= [];
     this.state.homePromotions ??= [];
     this.state.eventPhotos ??= [];
+    this.state.householdPeople ??= [];
+    this.state.householdPayments ??= [];
     this.state.zeffyPhotos = normalizeZeffyPhotos(this.state.zeffyPhotos);
     this.state.memberClassCode = normalizeMemberClassCode(this.state.memberClassCode);
     this.state.bounties ??= [];
@@ -4775,6 +4789,14 @@ export class MockDataProvider implements DataProvider {
   ): Promise<import("@/lib/zeffy/types").ZeffyMembershipApplyResult> {
     const { applyZeffyMembershipToStore, membershipUserIdFromEmail } =
       await import("@/lib/zeffy/apply-membership");
+    const { splitHouseholdPayment } = await import("@/lib/zeffy/household-payment");
+
+    const { household, rest } = splitHouseholdPayment(payment);
+    if (household) {
+      const kept = this.keepHouseholdPayment(payment, household);
+      if (!rest) return kept;
+      payment = rest;
+    }
 
     const result = applyZeffyMembershipToStore(
       payment,
@@ -4853,6 +4875,8 @@ export class MockDataProvider implements DataProvider {
                 `${input.firstName} ${input.lastName}`.trim();
             }
             this.touch(user);
+            // They pay for themselves now, so nobody else has to.
+            this.leaveHousehold(user.id);
           }
           this.pushAudit({
             action: "membership_applied_zeffy",
@@ -4878,6 +4902,327 @@ export class MockDataProvider implements DataProvider {
       this.grantMembershipCreditsFromPayment(payment, result.userId);
     }
     return result;
+  }
+
+  private familyOf(primaryUserId: string): HouseholdPerson[] {
+    return this.state.householdPeople.filter(
+      (p) => p.primaryUserId === primaryUserId && !p.removedAt,
+    );
+  }
+
+  private householdPersonFor(userId: string): HouseholdPerson | null {
+    return this.state.householdPeople.find((p) => p.userId === userId && !p.removedAt) ?? null;
+  }
+
+  async getHousehold(userId: string): Promise<HouseholdView> {
+    const user = this.requireUser(userId);
+    const mine = this.householdPersonFor(userId);
+    if (mine) {
+      const primary = this.state.users.find((u) => u.id === mine.primaryUserId);
+      return {
+        role: "person",
+        primaryName: primary?.displayName ?? null,
+        people: [],
+        totalCents: 0,
+        paidCents: 0,
+        owedCents: 0,
+      };
+    }
+    const now = Date.now();
+    const family = this.familyOf(userId);
+    const payments = this.state.householdPayments.filter((p) => p.primaryUserId === userId);
+    const people = await Promise.all(
+      family.map(async (person) => {
+        const account = this.state.users.find((u) => u.id === person.userId);
+        const steps = account ? await this.getOnboardingState(account.id) : null;
+        return {
+          id: person.id,
+          firstName: person.firstName,
+          lastName: person.lastName,
+          email: account?.email ?? "",
+          rate: person.rate,
+          priceCents: HOUSEHOLD_RATES[person.rate].priceCents,
+          profileDone: steps?.profileComplete ?? false,
+          waiverSigned: steps?.waiverSignedCurrent ?? false,
+          paid: Boolean(person.activeUntil && new Date(person.activeUntil).getTime() > now),
+        };
+      }),
+    );
+    const totalCents = pricePerMonth(family);
+    const paidCents = paidPerMonth(payments, now);
+    return {
+      role: mayAddFamily(user, now) ? "primary" : "none",
+      primaryName: null,
+      people,
+      totalCents,
+      paidCents,
+      owedCents: Math.max(0, totalCents - paidCents),
+    };
+  }
+
+  async addHouseholdPerson(
+    userId: string,
+    input: NewHouseholdPerson,
+  ): Promise<{ personId: string }> {
+    const primary = this.requireUser(userId);
+    if (!mayAddFamily(primary, Date.now()) || this.householdPersonFor(userId)) {
+      throw new Error("You need a running membership of your own to add family.");
+    }
+    if (input.isAdult !== true) {
+      throw new Error("Only people 18 or older can be added here. Anyone under 18 joins at the shop with a parent.");
+    }
+    if (input.rate !== "adult" && input.rate !== "community") {
+      throw new Error("Choose Adult or Community Rate.");
+    }
+    const firstName = requiredText(input.firstName, "First name", NAME_MAX);
+    const lastName = requiredText(input.lastName, "Last name", NAME_MAX);
+    let email: string;
+    try {
+      email = normalizeSignInEmail(input.email);
+    } catch {
+      throw new Error("Enter their email address, such as pat@example.com.");
+    }
+    if (email === primary.email.toLowerCase()) {
+      throw new Error("Each person needs an email address of their own, so they can sign in.");
+    }
+    const family = this.familyOf(userId);
+    if (family.length >= HOUSEHOLD_MAX) {
+      throw new Error(
+        `You can add up to ${HOUSEHOLD_MAX} people here. Email ${this.state.settings.contactEmail} and we'll help with more.`,
+      );
+    }
+    let user = this.state.users.find((u) => u.email.toLowerCase() === email) ?? null;
+    if (user && family.some((p) => p.userId === user!.id)) {
+      throw new Error("That email is already on your family list.");
+    }
+    const everAdded = this.state.householdPeople.filter((p) => p.primaryUserId === userId).length;
+    const cannot = `We can't add that email here. Email ${this.state.settings.contactEmail} and we'll sort it out.`;
+    if (!user && everAdded >= HOUSEHOLD_ADDED_MAX) throw new Error(cannot);
+    // Someone who only made an account, or whose membership ended, can be
+    // added. Anyone else has a membership, a job here or a family already.
+    // The answer is the same for all of them and does not say which.
+    if (
+      user &&
+      (user.deletedAt ||
+        user.role !== "member" ||
+        !["pending", "lapsed"].includes(user.status) ||
+        this.householdPersonFor(user.id) ||
+        this.familyOf(user.id).length > 0)
+    ) {
+      throw new Error(cannot);
+    }
+
+    const now = this.now();
+    if (!user) {
+      user = {
+        id: `member-${crypto.randomUUID()}`,
+        email,
+        firstName,
+        lastName,
+        displayName: `${firstName} ${lastName}`,
+        role: "member",
+        status: "pending",
+        tier: null,
+        shopAccess: false,
+        isTeacher: false,
+        profileComplete: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.state.users.push(user);
+    }
+    // One row per person and list, so adding someone again uses the same one.
+    const personId = `${userId}.${user.id}`;
+    const row: HouseholdPerson = {
+      id: personId,
+      userId: user.id,
+      primaryUserId: userId,
+      firstName,
+      lastName,
+      rate: input.rate,
+      addedAt: now,
+      removedAt: null,
+      activeUntil: null,
+    };
+    const at = this.state.householdPeople.findIndex((p) => p.id === personId);
+    if (at === -1) this.state.householdPeople.push(row);
+    else this.state.householdPeople[at] = row;
+    this.pushAudit({
+      action: "household_person_added",
+      actorId: userId,
+      subjectUserId: user.id,
+      entityType: "HouseholdPerson",
+      entityId: personId,
+      metadata: { rate: input.rate },
+    });
+    // What was already paid may cover them.
+    this.settleHousehold(userId);
+    return { personId };
+  }
+
+  async removeHouseholdPerson(userId: string, personId: string): Promise<void> {
+    const person = this.familyOf(userId).find((p) => p.id === personId);
+    if (!person) throw new Error("That person is not on your family list.");
+    person.removedAt = this.now();
+    this.endHouseholdAccess(person, "removed_from_family");
+    this.pushAudit({
+      action: "household_person_removed",
+      actorId: userId,
+      subjectUserId: person.userId,
+      entityType: "HouseholdPerson",
+      entityId: person.id,
+    });
+    this.settleHousehold(userId);
+  }
+
+  async settleHouseholds(): Promise<number> {
+    const primaries = new Set(
+      this.state.householdPeople.filter((p) => !p.removedAt).map((p) => p.primaryUserId),
+    );
+    let changed = 0;
+    for (const id of primaries) changed += this.settleHousehold(id);
+    return changed;
+  }
+
+  /** Someone on a family list bought a membership of their own. */
+  private leaveHousehold(userId: string): void {
+    const person = this.householdPersonFor(userId);
+    if (!person) return;
+    person.removedAt = this.now();
+    person.activeUntil = null;
+    this.settleHousehold(person.primaryUserId);
+  }
+
+  /** Ends what the family membership gave them, and nothing they have from elsewhere. */
+  private endHouseholdAccess(person: HouseholdPerson, reason: string): void {
+    person.activeUntil = null;
+    const user = this.state.users.find((u) => u.id === person.userId);
+    if (!user || user.status !== "active" || user.tier !== "household_addon") return;
+    user.status = "lapsed";
+    user.shopAccess = false;
+    this.touch(user);
+    this.pushAudit({
+      action: "membership_lapsed",
+      actorId: null,
+      subjectUserId: user.id,
+      entityType: "User",
+      entityId: user.id,
+      metadata: { tier: user.tier, reason },
+    });
+  }
+
+  /**
+   * Give each person on this member's list the access the payments cover, and
+   * end it for the rest. Everything counts on the member's own membership
+   * running. Returns how many people changed.
+   */
+  private settleHousehold(primaryUserId: string): number {
+    const now = Date.now();
+    const primary = this.state.users.find((u) => u.id === primaryUserId);
+    const family = this.familyOf(primaryUserId);
+    const until = mayAddFamily(primary, now)
+      ? coverage(
+          family,
+          this.state.householdPayments.filter((p) => p.primaryUserId === primaryUserId),
+          now,
+        )
+      : new Map<string, string>();
+    let changed = 0;
+    for (const person of family) {
+      const end = until.get(person.id) ?? null;
+      if (person.activeUntil === end) continue;
+      const user = this.state.users.find((u) => u.id === person.userId);
+      // Suspended or removed by staff: a payment does not undo that.
+      if (!user || user.deletedAt || user.status === "suspended") continue;
+      changed += 1;
+      if (!end) {
+        this.endHouseholdAccess(person, "family_not_covered");
+        continue;
+      }
+      const wasOn = person.activeUntil !== null && user.status === "active";
+      person.activeUntil = end;
+      // Someone with a running plan of another kind keeps that one.
+      if (user.status === "active" && user.tier !== "household_addon") continue;
+      user.status = "active";
+      user.tier = "household_addon";
+      user.billingInterval = "monthly";
+      user.shopAccess = true;
+      user.membershipEndsAt = end;
+      this.touch(user);
+      if (wasOn) continue;
+      this.pushAudit({
+        action: "household_person_on",
+        actorId: "system:household",
+        subjectUserId: user.id,
+        entityType: "User",
+        entityId: user.id,
+        metadata: { until: end },
+      });
+    }
+    return changed;
+  }
+
+  /** Whose family a payment is for: the member's own, or the one the buyer is on. */
+  private householdForPayment(
+    email: string | null,
+    subscriptionId: string | null,
+  ): string | null {
+    const renewal = subscriptionId
+      ? this.state.householdPayments.find((p) => p.subscriptionId === subscriptionId)
+      : null;
+    if (renewal) return renewal.primaryUserId;
+    const buyer = email ? this.state.users.find((u) => u.email.toLowerCase() === email) : null;
+    if (!buyer || buyer.deletedAt) return null;
+    const on = this.householdPersonFor(buyer.id);
+    if (on) return on.primaryUserId;
+    if (this.familyOf(buyer.id).length > 0 || mayAddFamily(buyer, Date.now())) return buyer.id;
+    return null;
+  }
+
+  private keepHouseholdPayment(
+    payment: import("@/lib/zeffy/types").ZeffyPayment,
+    part: import("@/lib/zeffy/household-payment").HouseholdPart,
+  ): import("@/lib/zeffy/types").ZeffyMembershipApplyResult {
+    const kept = this.state.householdPayments.find((p) => p.id === payment.id);
+    if (!part.counts) {
+      if (kept && !kept.voidedAt) {
+        kept.voidedAt = this.now();
+        this.settleHousehold(kept.primaryUserId);
+      }
+      return { status: "ignored", reason: "not_bought", detail: payment.type };
+    }
+    if (kept) return { status: "duplicate", userId: kept.primaryUserId };
+    if (!part.paidUntil || new Date(part.paidUntil).getTime() <= Date.now()) {
+      return { status: "ignored", reason: "ended" };
+    }
+    const email = payment.buyer?.email?.trim().toLowerCase() || null;
+    const primaryUserId = this.householdForPayment(email, part.subscriptionId);
+    if (!primaryUserId) return { status: "ignored", reason: "no_household" };
+    this.state.householdPayments.push({
+      id: payment.id,
+      primaryUserId,
+      subscriptionId: part.subscriptionId,
+      monthlyCents: part.monthlyCents,
+      paidAt: new Date(payment.created * 1000).toISOString(),
+      paidUntil: part.paidUntil,
+      renews: part.renews,
+      voidedAt: null,
+    });
+    this.pushAudit({
+      action: "household_paid",
+      actorId: "system:zeffy",
+      subjectUserId: primaryUserId,
+      entityType: "User",
+      entityId: primaryUserId,
+      metadata: { paymentId: payment.id },
+    });
+    this.settleHousehold(primaryUserId);
+    return {
+      status: "applied",
+      userId: primaryUserId,
+      created: false,
+      tier: "household_addon",
+    };
   }
 
   async adminMarkAttendance(

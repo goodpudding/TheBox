@@ -1,0 +1,116 @@
+import { test, expect, type Page } from "@playwright/test";
+import { switchUser } from "./helpers";
+
+/** What the site hears from Zeffy: one option where the family's amount is typed. */
+async function sellFamilyTotal(page: Page) {
+  await page.route("**/api/memberships", (route) =>
+    route.fulfill({
+      json: {
+        source: "zeffy",
+        configured: true,
+        paymentUrl: null,
+        products: [
+          {
+            id: "mp-family",
+            tier: "household_addon",
+            name: "Household Add-on – Family total, Monthly",
+            summary: "",
+            priceCents: 0,
+            billingInterval: "monthly",
+            shopAccess: true,
+            phase: 1,
+            visibleOnJoin: true,
+            joinable: true,
+            highlight: false,
+            sortOrder: 10,
+            isAddOn: true,
+            zeffyUrl: "https://www.zeffy.com/ticketing/example",
+          },
+        ],
+      },
+    }),
+  );
+}
+
+const shot = (page: Page, name: string) =>
+  page.screenshot({
+    path: `test-results/pictures/${name}.png`,
+    fullPage: true,
+    // The user switcher only exists in development.
+    style: "div.fixed.bottom-0 { display: none !important; }",
+  });
+
+async function addPerson(page: Page, first: string, last: string, community = false) {
+  await page.getByLabel("First name").fill(first);
+  await page.getByLabel("Last name").fill(last);
+  await page.getByLabel("Their own email").fill(`${first.toLowerCase()}@example.com`);
+  await page.getByRole("radio", { name: community ? /^Community Rate/ : /^Adult/ }).check();
+  await page.getByRole("checkbox", { name: /18 or older/ }).check();
+  await page.getByRole("button", { name: "Add to my family" }).click();
+  await expect(page.locator("main").getByRole("status")).toContainText(`${first} is on your list.`);
+}
+
+test.describe("family", () => {
+  test("a member adds everyone at home and sees one amount to pay", async ({ page }) => {
+    await sellFamilyTotal(page);
+    await page.goto("/family");
+    await switchUser(page, "Maya Chen");
+    await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
+    await expect(page.getByText("Anyone under 18 joins at the shop with a parent.")).toBeVisible();
+    await shot(page, "1-empty");
+
+    await addPerson(page, "Ana", "Chen");
+    await addPerson(page, "Ben", "Chen");
+    await addPerson(page, "Cam", "Chen");
+    await addPerson(page, "Rosa", "Chen", true);
+    await expect(page.getByRole("heading", { name: "$70 a month to pay" })).toBeVisible();
+    await expect(page.getByText("type $70")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Pay $70 a month on Zeffy" })).toHaveAttribute(
+      "href",
+      "https://www.zeffy.com/ticketing/example",
+    );
+    await expect(page.getByText("Not paid yet")).toHaveCount(4);
+    await shot(page, "2-list-and-amount");
+
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Take Cam off" }).click();
+    await expect(page.getByRole("heading", { name: "$50 a month to pay" })).toBeVisible();
+  });
+
+  test("someone added later waits for the rest, and the others keep their access", async ({ page }) => {
+    await sellFamilyTotal(page);
+    await page.goto("/family");
+    await switchUser(page, "Nova Park");
+    await expect(page.getByRole("heading", { name: "Paid: $20 a month for your family" })).toBeVisible();
+    await shot(page, "3-paid");
+    await addPerson(page, "Rosa", "Park", true);
+    await expect(page.getByRole("heading", { name: "$10 more a month to pay" })).toBeVisible();
+    const people = page.locator("main li").filter({ hasText: "@example.com" });
+    await expect(people.filter({ hasText: "Skye" }).getByText("Paid", { exact: true })).toBeVisible();
+    await expect(people.filter({ hasText: "Rosa" }).getByText("Not paid yet")).toBeVisible();
+    await shot(page, "4-added-later");
+  });
+
+  test("someone on a family list, or with no membership, can't start one", async ({ page }) => {
+    await page.goto("/family");
+    await switchUser(page, "Skye Park");
+    await expect(page.getByText("You're on Nova Park's family membership.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to my family" })).toHaveCount(0);
+    await switchUser(page, "Alex Rivera");
+    await expect(page.getByText("You need a running membership of your own first.")).toBeVisible();
+  });
+
+  test("the Join page and the menu lead to it", async ({ page }) => {
+    await page.goto("/join");
+    await switchUser(page, "Maya Chen");
+    const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Family", exact: true }) });
+    await expect(card).toContainText("$20");
+    await card.getByRole("link", { name: "Add your family" }).click();
+    await expect(page).toHaveURL(/\/family$/);
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .getByRole("button", { name: /^You/ })
+      .click();
+    await expect(page.getByRole("menuitem", { name: "Family" })).toBeVisible();
+  });
+});

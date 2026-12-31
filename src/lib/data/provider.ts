@@ -1,6 +1,7 @@
 import type { CalendarNotice, CalendarNoticeInput } from "@/lib/calendar-notices";
 import type { EventPhoto, EventPhotoSet } from "@/lib/event-photos";
 import type { HomePromotion, HomePromotionInput } from "@/lib/home-promotions";
+import type { HouseholdView, NewHouseholdPerson } from "@/lib/household";
 import type { MemberClassCode } from "@/lib/member-class-code";
 import type { OpeningHours } from "@/lib/opening-hours";
 import type {
@@ -1283,6 +1284,17 @@ export interface DataProvider {
     paidAtIso?: string,
     options?: { createIfMissing?: boolean },
   ): Promise<import("@/lib/zeffy/types").ZeffyMembershipApplyResult>;
+  /** The family on this member's membership, and what it costs. */
+  getHousehold(userId: string): Promise<HouseholdView>;
+  /**
+   * Put someone on this member's list and make their account. They get no shop
+   * access until what is paid covers the whole list. Returns the row's id.
+   */
+  addHouseholdPerson(userId: string, input: NewHouseholdPerson): Promise<{ personId: string }>;
+  /** Take someone off. Their access ends now; the Zeffy payment does not. */
+  removeHouseholdPerson(userId: string, personId: string): Promise<void>;
+  /** Bring every family in line with its payments. Returns how many people changed. */
+  settleHouseholds(): Promise<number>;
   adminMarkAttendance(
     bookingId: string,
     status: Extract<BookingStatus, "attended" | "no_show">,

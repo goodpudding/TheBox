@@ -171,7 +171,9 @@ function AccountBody() {
       {currentUser.membershipEndsAt ? (
         <p className="mt-4 max-w-2xl text-charcoal">
           {currentUser.status === "active"
-            ? `Your membership runs until ${formatDate(currentUser.membershipEndsAt)}. To keep it going after that, join on the Join page.`
+            ? currentUser.tier === "household_addon"
+              ? "You're on a family membership. The member who added you looks after the payment."
+              : `Your membership runs until ${formatDate(currentUser.membershipEndsAt)}. To keep it going after that, join on the Join page.`
             : `Your membership ended on ${formatDate(currentUser.membershipEndsAt)}.`}
         </p>
       ) : null}
@@ -181,6 +183,14 @@ function AccountBody() {
           className="font-display text-sm font-semibold text-primary-text underline-offset-2 hover:underline"
         >
           Have a gift card or a code? Redeem it
+        </Link>
+      </p>
+      <p className="mt-3">
+        <Link
+          href="/family"
+          className="font-display text-sm font-semibold text-primary-text underline-offset-2 hover:underline"
+        >
+          Add your family to your membership
         </Link>
       </p>
 

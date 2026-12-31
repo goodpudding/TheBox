@@ -18,6 +18,7 @@ import type {
   OrgSettings,
   ScholarshipFundSummary,
 } from "@/lib/data";
+import { HOUSEHOLD_RATES } from "@/lib/household";
 import { openingHoursLines, type OpeningHours } from "@/lib/opening-hours";
 
 export default function JoinPage() {
@@ -67,14 +68,14 @@ export default function JoinPage() {
     "patron",
     "scholarship",
     "shop_steward",
-    "household_addon",
   ];
   const rank = (tier: string) => {
     const index = ladder.indexOf(tier);
     return index === -1 ? ladder.length : index;
   };
   const current = products
-    .filter((p) => p.phase < 3 && p.visibleOnJoin !== false)
+    // Family has a card of its own below: members add people on the Family page.
+    .filter((p) => p.phase < 3 && p.visibleOnJoin !== false && p.tier !== "household_addon")
     .sort((a, b) => rank(a.tier) - rank(b.tier));
   const coming = products.filter((p) => p.phase === 3);
   const payUrl = zeffyPaymentUrl ?? settings?.paymentUrl;
@@ -166,6 +167,7 @@ export default function JoinPage() {
                 }
               />
             ))}
+            <FamilyCard />
           </div>
         </section>
 
@@ -278,6 +280,29 @@ export default function JoinPage() {
         </section>
       </PageShell>
     </div>
+  );
+}
+
+function FamilyCard() {
+  return (
+    <article className="rounded-[1.75rem] border border-border bg-surface/80 p-6 sm:p-8">
+      <p className="eyebrow mb-3">Add-on</p>
+      <h2 className="font-display text-2xl font-semibold text-brown">Family</h2>
+      <p className="mt-2 font-display text-3xl font-semibold text-charcoal">
+        {formatMoney(HOUSEHOLD_RATES.adult.priceCents)}
+        <span className="ml-1 text-base font-medium text-secondary">/ month each</span>
+      </p>
+      <p className="mt-3 text-secondary leading-relaxed">
+        Add the adults you live with to your own membership. It&apos;s{" "}
+        {formatMoney(HOUSEHOLD_RATES.community.priceCents)} a month for anyone who qualifies for the
+        Community Rate. Anyone under 18 joins at the shop with a parent.
+      </p>
+      <div className="mt-6">
+        <Button asChild>
+          <Link href="/family">Add your family</Link>
+        </Button>
+      </div>
+    </article>
   );
 }
 

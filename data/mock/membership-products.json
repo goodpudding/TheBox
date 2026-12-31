@@ -60,7 +60,7 @@
     "id": "mp-household",
     "tier": "household_addon",
     "name": "Household add-on",
-    "summary": "Additional adult at the same address, sharing the primary member’s plan. Teens 14–17 free under a guardian member (pending insurance confirmation).",
+    "summary": "Additional adult at the same address, sharing the primary member’s plan.",
     "priceCents": 2000,
     "billingInterval": "monthly",
     "annualPriceCents": null,
