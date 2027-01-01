@@ -1,3 +1,4 @@
+import type { WaiverRecord } from "@/lib/waiver-signing";
 import type { CalendarNotice, CalendarNoticeInput } from "@/lib/calendar-notices";
 import type { EventPhoto, EventPhotoSet } from "@/lib/event-photos";
 import type { HomePromotion, HomePromotionInput } from "@/lib/home-promotions";
@@ -108,6 +109,8 @@ export interface SignWaiverInput {
   userId: string;
   fullNameTyped: string;
   agreed: boolean;
+  /** The version that was on the page. Refused when it is no longer the current one. */
+  version?: string;
   ip: string;
   userAgent?: string;
 }
@@ -921,6 +924,10 @@ export interface AllowlistResult {
 export interface OnboardingState {
   profileComplete: boolean;
   waiverSignedCurrent: boolean;
+  /** They said they are under 18, so a parent signs. */
+  parentSigns: boolean;
+  /** The link last emailed to their parent. */
+  parentAsked: { email: string; sentAt: string } | null;
   expectationsAcknowledged: boolean;
   complete: boolean;
   nextStep: "profile" | "waiver" | "expectations" | null;
@@ -939,6 +946,14 @@ export interface DataProvider {
   updateMemberProfile(id: string, data: ProfileInput): Promise<User>;
   getWaiver(version?: string): Promise<ContentPage>;
   signWaiver(input: SignWaiverInput): Promise<WaiverSignature>;
+  /** This member is under 18. They cannot sign; a parent does, from an emailed link or on paper. */
+  sayParentSigns(userId: string): Promise<void>;
+  /** Staff have the paper waiver with the parent's signature. Counts as their waiver. */
+  adminRecordParentWaiver(userId: string, parentName: string): Promise<WaiverSignature>;
+  /** Staff know they are 18 or older. They sign for themselves. */
+  adminParentNotNeeded(userId: string): Promise<void>;
+  /** Who signed each waiver of this member, and the text they signed. */
+  adminListWaiverRecords(userId: string): Promise<WaiverRecord[]>;
   listWaiverHistory(userId: string): Promise<WaiverSignature[]>;
   acknowledgePolicy(input: AckPolicyInput): Promise<PolicyAcknowledgement>;
   listBadges(userId: string): Promise<Badge[]>;

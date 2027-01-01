@@ -42,7 +42,7 @@ test.describe("staff edit the words on the site", () => {
     await page.goto("/join");
     await switchUser(page, "Avery Admin");
     await page.goto("/admin/content");
-    await page.getByRole("button", { name: /Edit Liability Waiver/ }).click();
+    await page.getByRole("button", { name: /Edit Discover Burien Makerspace Release Form/ }).click();
     await expect(page.getByText(/asks every member/)).toHaveCount(0);
     await page.getByLabel("Version").fill("2026.9");
     await expect(

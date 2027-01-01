@@ -11,6 +11,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AdminShell } from "@/components/admin-shell";
 import { EmailSignInLink } from "@/components/admin/email-sign-in-link";
+import { ParentWaiver } from "@/components/admin/parent-waiver";
+import { WaiverHistory } from "@/components/admin/waiver-history";
 import { MemberAccessForm } from "@/components/admin/member-access-form";
 import { RedeemForMember } from "@/components/admin/redeem-for-member";
 import { StatusPill } from "@/components/status-pill";
@@ -566,6 +568,7 @@ export default function AdminMemberDetailPage() {
             ))}
           </select>
         </div>
+        <ParentWaiver memberId={id} name={member.firstName} />
         <MemberAccessForm key={member.id} member={member} />
         <EmailSignInLink key={`link-${member.id}`} member={member} />
         <div className="mt-8">
@@ -933,22 +936,7 @@ export default function AdminMemberDetailPage() {
       </section>
 
       <HistorySection title="Waiver history">
-        {waivers.length === 0 ? (
-          <p className="text-secondary">No signatures on file.</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {waivers.map((w) => (
-              <li key={w.id} className="py-3">
-                <p className="font-display font-medium text-brown">
-                  Version {w.version}
-                </p>
-                <p className="text-sm text-secondary">
-                  Signed {formatDateTime(w.signedAt)} as {w.fullNameTyped}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <WaiverHistory memberId={id} signatures={waivers} />
       </HistorySection>
 
       <HistorySection title="Certifications">

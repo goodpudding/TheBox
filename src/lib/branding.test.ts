@@ -9,7 +9,8 @@ import { formatTier } from "./utils";
  * The makerspace dropped the name "The Box". It is Discover Burien
  * Makerspace, or "the makerspace" in a sentence. The waiver is a signed
  * document, so its wording changed as a new version (2026.2) that members
- * sign again; the general rename leaves it alone.
+ * sign again; the general rename leaves it alone. Since 2027.1 it is the
+ * makerspace's release form: see waiver-signing.test.ts.
  */
 describe("the name The Box is gone", () => {
   it("from the tier label", () => {
@@ -26,13 +27,9 @@ describe("the name The Box is gone", () => {
   it("from the waiver, as a new version members are asked to sign", () => {
     const bundle = loadFixtures();
     const waiver = bundle.contentPages.find((p) => p.category === "waiver")!;
-    expect(waiver.version).toBe("2026.2");
-    expect(bundle.settings.currentWaiverVersion).toBe("2026.2");
-    expect(waiver.html).toContain("use of Discover Burien Makerspace involves");
-    expect(waiver.html).toContain(
-      "You release Discover Burien and Discover Burien Makerspace staff",
-    );
-    expect(waiver.html).toContain("This waiver (version 2026.2)");
+    expect(waiver.version).toBe("2027.1");
+    expect(bundle.settings.currentWaiverVersion).toBe("2027.1");
+    expect(waiver.html).toContain("participation in Discover Burien Makerspace classes");
   });
 
   it("the site's contact address is the makerspace's own", () => {

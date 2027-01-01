@@ -4,6 +4,7 @@ import { emailSignInLink } from "@/lib/auth/sign-in-link";
 import { siteRecordId } from "@/lib/data/persist-delta";
 import { prisma } from "@/lib/db";
 import type { HouseholdPerson } from "@/lib/household";
+import { plainName } from "@/lib/plain-name";
 import {
   RATE_LIMIT_MESSAGE,
   allowRequest,
@@ -17,15 +18,6 @@ export const runtime = "nodejs";
 
 function refuse(error: string, status: number) {
   return NextResponse.json({ error }, { status });
-}
-
-/**
- * The member's name as it may stand in an email to someone else. People type
- * their own names, so one that could carry a link or a message is left out.
- */
-function plainName(name: string): string | null {
-  const text = name.replace(/\s+/g, " ").trim();
-  return /^[\p{L}\p{M}' ’-]{1,60}$/u.test(text) ? text : null;
 }
 
 /** A member emails someone on their own family list the link that signs them in. */

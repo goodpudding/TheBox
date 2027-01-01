@@ -155,7 +155,9 @@ function DashboardBody() {
       if (!ob.waiverSignedCurrent) {
         notes.push({
           tone: "warn",
-          text: "Waiver needs a current signature.",
+          text: ob.parentSigns
+            ? "A parent needs to sign your release form."
+            : "Waiver needs a current signature.",
           href: "/onboarding/waiver",
         });
       }
